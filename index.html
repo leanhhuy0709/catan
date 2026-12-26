@@ -372,7 +372,7 @@ code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--
       <dt>Phát triển (tối đa 10)</dt><dd>Mỗi loại tài nguyên đủ 3 chấm được 2 điểm, ít hơn thì tính theo tỉ lệ. Phần dư trên 3 chấm bù cho loại thiếu qua cảng gần nhất, theo giá 2:1 hoặc 3:1. Cảng đang giữ bù đủ; cần thêm 1 đường còn 60%, 2 đường còn 40%; xa hơn thì không tính. Một đối thủ cũng ở gần làm phần bù còn 2/3, hai đối thủ còn 1/2.</dd>
       <dt>Tranh chấp (tối đa 9,5)</dt><dd>Lấy số chấm của loại ít hơn giữa Gỗ và Gạch, tính tới 4 chấm, rồi nhân 2. Có Lúa thêm 0,5, có Cừu thêm 0,5. Thiếu Gỗ hoặc Gạch thì chỉ có mức mặc định 0,5, không được cộng Lúa, Cừu.</dd>
       <dt>Cảng trong tranh chấp</dt><dd>Chỉ tính cảng đang giữ. Cảng 2:1: mỗi loại khác được thêm 1/4 số chấm của loại cảng, tối thiểu 0,5; ví dụ 10 chấm Gỗ và cảng Gỗ thì coi như có thêm 2,5 chấm Gạch. Cảng 3:1: cộng 0,5 điểm.</dd>
-      <dt>Bonus tài nguyên</dt><dd>Xét các chỗ chỉ cần thêm 1 đường và 1 nhà. Chưa xây nên chỉ tính nửa giá trị. Người khác cũng với tới thì chia theo tỉ lệ điểm tranh chấp, kể cả khi họ có chỗ tốt hơn. Mỗi người chỉ lấy một chỗ cho điểm cao nhất. Chỗ không ai khác với tới thì giữ trọn, dù điểm tranh chấp thấp. Người thiếu Gỗ hoặc Gạch (tranh chấp chỉ có mức mặc định) được xét thêm chỗ cần 2 đường và 1 nhà, đi tiếp từ con đường đã có hoặc đi từ nhà theo hướng khác đều được, nhưng giá trị chia 5 thay vì chia 2. Nếu ô đó trùng với ô người khác nhắm tới, người đi 2 đường chỉ được tính nửa điểm tranh chấp khi chia.</dd>
+      <dt>Bonus tài nguyên</dt><dd>Xét các chỗ chỉ cần thêm 1 đường và 1 nhà. Chưa xây nên chỉ tính nửa giá trị. Người khác cũng với tới ô đó, hoặc với tới đỉnh kề bên (xây một bên là mất bên kia), thì chia theo tỉ lệ điểm tranh chấp, kể cả khi họ có chỗ tốt hơn. Mỗi người chỉ lấy một chỗ cho điểm cao nhất. Chỗ không ai khác với tới thì giữ trọn, dù điểm tranh chấp thấp. Người thiếu Gỗ hoặc Gạch (tranh chấp chỉ có mức mặc định) được xét thêm chỗ cần 2 đường và 1 nhà, đi tiếp từ con đường đã có hoặc đi từ nhà theo hướng khác đều được, nhưng giá trị chia 5 thay vì chia 2. Nếu ô đó trùng với ô người khác nhắm tới, người đi 2 đường chỉ được tính nửa điểm tranh chấp khi chia.</dd>
     </dl>
 
     <h3>Bản đồ</h3>
@@ -1122,10 +1122,12 @@ const Engine = (() => {
     const far = ids.map(p => conInfo[p].k ? [] : at(p, 2));
     /* điểm tranh chấp người q đem ra tranh ở đỉnh v; 0 = không với tới */
     const claim = (q, v) => spots[q].includes(v) ? con[q] : far[q].includes(v) ? con[q] / 2 : 0;
+    /* q cản được chỗ v khi nhắm chính v hoặc một đỉnh kề v (luật khoảng cách: xây một bên là mất bên kia); lấy chỗ q tranh mạnh nhất */
+    const threat = (q, v) => [v, ...G.verts[v].nb].map(u => ({ q, at: u, c: claim(q, u) })).reduce((a, b) => b.c > a.c ? b : a);
     return ids.map(p => {
       const opts = [...spots[p].map(v => [v, 1]), ...far[p].map(v => [v, 2])].map(([v, roads]) => {
-        const near = ids.filter(q => claim(q, v)), div = roads === 2 ? 5 : 2, full = Math.max(0, quick(ctx, p, v)), share = splitShare(claim(p, v), near.map(q => claim(q, v)));
-        return { v, roads, div, full, share, rivals: near.filter(q => q !== p), score: full / div * share };
+        const riv = ids.filter(q => q !== p).map(q => threat(q, v)).filter(t => t.c), mine = claim(p, v), div = roads === 2 ? 5 : 2, full = Math.max(0, quick(ctx, p, v)), share = splitShare(mine, [mine, ...riv.map(t => t.c)]);
+        return { v, roads, div, full, share, rivals: riv.map(t => t.q), rivalAt: riv.map(t => t.at), score: full / div * share };
       }).sort((a, b) => b.score - a.score);
       const dev = devFinal(ctx, p, costs), bonus = opts[0] || null;
       return { p, houses: houses[p], dev, contest: con[p], con: conInfo[p], bonus, opts, total: houses[p].reduce((a, b) => a + b, 0) + dev.score + con[p] + (bonus ? bonus.score : 0) };
@@ -1395,7 +1397,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
       ...mine.map((h, k) => [`Nhà ${k + 1}`, `Đỉnh ${h.v + 1}, hạng ${h.rank}/${h.n} lúc đặt${h.rank > 1 ? `, kém chỗ tốt nhất ${f1(h.best - h.total)}` : ''}.`]),
       ['Phát triển', `${full.length ? `Đủ 3 chấm: ${names(full)}. ` : ''}${low.length ? `Còn ít: ${low.map(r => `${RES_VI[r]} ${P[r]}`).join(', ')}. ` : ''}${none.length ? `Thiếu: ${names(none)}. ` : ''}${full.length < 5 ? portTxt : ''}`],
       ['Tranh chấp', contestWhy(f, P)],
-      ['Bonus', b ? `Đỉnh ${b.v + 1} trị giá ${f1(b.full)}, ${b.roads === 2 ? 'cần 2 đường nên chia 5' : 'chưa xây nên tính nửa'} còn ${f1(b.full / b.div)}${b.rivals.length ? `; tranh với ${b.rivals.map(q => `P${q + 1}`).join(', ')} ${b.roads === 2 ? 'bằng nửa điểm tranh chấp ' : ''}nên giữ ${pct(b.share)}` : ''}.` : 'Không còn chỗ nào đủ gần để xây tiếp.'],
+      ['Bonus', b ? `Đỉnh ${b.v + 1} trị giá ${f1(b.full)}, ${b.roads === 2 ? 'cần 2 đường nên chia 5' : 'chưa xây nên tính nửa'} còn ${f1(b.full / b.div)}${b.rivals.length ? `; tranh với ${b.rivals.map((q, k) => `P${q + 1}${b.rivalAt[k] === b.v ? '' : ` (nhắm đỉnh ${b.rivalAt[k] + 1} kề bên)`}`).join(', ')} ${b.roads === 2 ? 'bằng nửa điểm tranh chấp ' : ''}nên giữ ${pct(b.share)}` : ''}.` : 'Không còn chỗ nào đủ gần để xây tiếp.'],
     ];
     return `<li class="res${f.p === S.me ? ' me' : ''}"><div class="rhead"><span class="rk">${i + 1}</span>${pawn(f.p, 1)}<b>${playing() ? who(f.p) : pname(f.p) + (f.p === S.me ? ' (tôi)' : '')}</b><span class="sc">${f1(f.total)}</span></div>
       <dl class="cells">${cells.map(([l, v]) => `<div><dt>${l}</dt><dd>${f1(v)}</dd></div>`).join('')}</dl>
