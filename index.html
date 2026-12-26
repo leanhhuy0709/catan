@@ -203,7 +203,12 @@ code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--
 @media (hover: hover) { .vx:hover .mark { stroke: #14262d; stroke-width: 3; } }
 
 @media (max-width: 940px) {
-  body { font-size: 15px; padding-bottom: calc(84px + env(safe-area-inset-bottom)); -webkit-text-size-adjust: 100%; }
+  /* Trang đứng yên, chỉ #page cuộn; thanh dưới nằm ngoài vùng cuộn. Không dùng position: fixed vì khi mở từ
+   * màn hình chính, iPhone kéo thanh fixed trôi theo lúc cuộn. */
+  html, body { height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; font-size: 15px; -webkit-text-size-adjust: 100%; }
+  #page { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  #mbar[hidden] { display: none; } #page:has(+ #mbar[hidden]) { padding-bottom: env(safe-area-inset-bottom); }
   /* từ 16px trở lên thì iPhone không tự phóng to khi bấm vào ô nhập */
   .field select, .field input, dialog textarea { font-size: 16px; min-height: 44px; }
   .btn, .seg button, #pop button, .roads .opt { min-height: 44px; }
@@ -230,13 +235,14 @@ code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--
   .tools { display: grid; grid-template-columns: 1fr 1fr; } .tools .btn { padding: 6px; } #toMe { grid-column: 1 / -1; } #quickmap { display: block; grid-column: 1 / -1; }
   .under .seg { width: 100%; } .under .seg button { flex: 1; padding: 6px 4px; font-size: 14px; }
   th:first-child, #table th:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; }
-  #mbar { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; min-height: 64px;
+  #mbar { position: relative; z-index: 10; flex: none; display: flex; align-items: center; gap: 8px; min-height: 64px;
     padding: 9px max(12px, env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(0 0 0 / .12); }
   .minfo { flex: 1; min-width: 0; display: grid; gap: 2px; } .minfo small { color: var(--ink-2); font-size: 12.5px; } .minfo b { color: var(--ink); } .minfo .hxs { gap: 7px; flex-wrap: nowrap; }
   #mbar .btn { flex: none; padding: 6px 11px; } #mbar .btn.full { flex: 1; } .mwait { display: flex; gap: 8px; align-items: center; font-weight: 550; }
   dialog, #help { width: calc(100vw - 16px); max-width: none; max-height: calc(100dvh - 24px); } dialog .row .btn { flex: 1 1 40%; }
 }
 /* điện thoại nằm ngang: bàn cờ vừa chiều cao, trừ thanh dưới */
+@media all and (display-mode: standalone) and (max-width: 940px) { html, body { height: 100vh; } }
 @media (max-width: 940px) and (max-height: 500px) { #board { max-height: calc(100dvh - 80px); } }
 </style>
 </head>
@@ -252,6 +258,7 @@ code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--
   <symbol id="i-robber" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a4.2 4.2 0 0 1 2.5 7.6c2 1.5 3 5.2 3.2 9.4H6.3c.2-4.2 1.2-7.9 3.2-9.4A4.2 4.2 0 0 1 12 2zM4.8 20h14.4v2.3H4.8z"/></symbol>
 </svg>
 
+<div id="page">
 <header class="top">
   <h1>Catan: chọn chỗ đặt nhà</h1>
   <p>1 điểm tương đương 1 lá bài kỳ vọng trong 36 lượt đổ xúc xắc.</p>
@@ -345,6 +352,7 @@ code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--
     <section class="card tabbed" id="detail" aria-label="Chi tiết điểm"></section>
   </div>
 </main>
+</div>
 <div id="mbar" role="region" aria-label="Vị trí đang chọn"></div>
 
 <dialog id="help" aria-labelledby="h-help">
@@ -1664,7 +1672,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
     on('#tabs', 'click', e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.t; render(); } });
     on('#quickmap', 'click', () => $('#gen').click());
     const putNow = () => { const x = chosen(); if (!x || done() || botTurn()) return; place(x.v, chosenEdge(x)); update(); };
-    const start = () => { startGame(); update(); window.scrollTo(0, 0); };
+    const start = () => { startGame(); update(); window.scrollTo(0, 0); $('#page').scrollTop = 0; };
     on('#mbar', 'click', e => {
       if (e.target.closest('[data-start]')) start();
       else if (e.target.closest('[data-put]')) putNow();
