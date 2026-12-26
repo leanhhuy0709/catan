@@ -370,7 +370,8 @@ code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--
     <dl>
       <dt>Nhà 1, Nhà 2</dt><dd>Điểm của hai lượt đặt, tính tại lúc đặt.</dd>
       <dt>Phát triển (tối đa 10)</dt><dd>Mỗi loại tài nguyên đủ 3 chấm được 2 điểm, ít hơn thì tính theo tỉ lệ. Phần dư trên 3 chấm bù cho loại thiếu qua cảng gần nhất, theo giá 2:1 hoặc 3:1. Cảng đang giữ bù đủ; cần thêm 1 đường còn 60%, 2 đường còn 40%; xa hơn thì không tính. Một đối thủ cũng ở gần làm phần bù còn 2/3, hai đối thủ còn 1/2.</dd>
-      <dt>Tranh chấp (tối đa 9)</dt><dd>Lấy số chấm của loại ít hơn giữa Gỗ và Gạch, tính tới 4 chấm, rồi nhân 2. Có Lúa thêm 0,5, có Cừu thêm 0,5. Thiếu Gỗ hoặc Gạch thì chỉ có mức mặc định 0,5, không được cộng Lúa, Cừu.</dd>
+      <dt>Tranh chấp (tối đa 9,5)</dt><dd>Lấy số chấm của loại ít hơn giữa Gỗ và Gạch, tính tới 4 chấm, rồi nhân 2. Có Lúa thêm 0,5, có Cừu thêm 0,5. Thiếu Gỗ hoặc Gạch thì chỉ có mức mặc định 0,5, không được cộng Lúa, Cừu.</dd>
+      <dt>Cảng trong tranh chấp</dt><dd>Chỉ tính cảng đang giữ. Cảng 2:1: mỗi loại khác được thêm 1/4 số chấm của loại cảng, tối thiểu 0,5; ví dụ 10 chấm Gỗ và cảng Gỗ thì coi như có thêm 2,5 chấm Gạch. Cảng 3:1: cộng 0,5 điểm.</dd>
       <dt>Bonus tài nguyên</dt><dd>Xét các chỗ chỉ cần thêm 1 đường và 1 nhà. Chưa xây nên chỉ tính nửa giá trị. Người khác cũng với tới thì chia theo tỉ lệ điểm tranh chấp, kể cả khi họ có chỗ tốt hơn. Mỗi người chỉ lấy một chỗ cho điểm cao nhất. Chỗ không ai khác với tới thì giữ trọn, dù điểm tranh chấp thấp.</dd>
     </dl>
 
@@ -424,6 +425,7 @@ code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--
       <dt>Thẻ và thành phố</dt><dd>Cừu, Lúa, Đá để tự phát triển. Tỉ lệ 1 Cừu : 3 Lúa : 3 Đá. Cần từ 60%.</dd>
       <dt>Xâm lấn</dt><dd>Nhiều Gỗ và Gạch, hai loại bằng nhau, để ra đường tranh chỗ. Cần từ 70% và tổng từ 8 chấm.</dd>
       <dt>Cảng</dt><dd>Cảng 2:1 đúng loại bạn có hơn 4 chấm, càng nhiều càng cao, tối đa ở 10 chấm. Cảng 3:1 được ít hơn và cần tổng trên 16 chấm. Mức cân bằng tính sau khi đổi phần dư qua cảng; cần từ 70%.</dd>
+      <dt>Cảng 2:1 và các combo khác</dt><dd>Mỗi loại khác được coi như có thêm 1/4 số chấm của loại cảng (tối thiểu 0,5). Bốn combo còn lại được cộng 1/4 phần điểm tăng thêm. Số chấm quy đổi không phải tài nguyên thật, nên không cộng vào sản lượng, đủ loại hay độc quyền. Cột cân bằng và nhãn “đạt” vẫn xét số chấm thật.</dd>
       <dt>Mức cân bằng</dt><dd>100% là đúng tỉ lệ lý tưởng; loại thiếu nhất kéo cả combo xuống. Bảng ghi “thiếu” khi combo còn vắng hẳn một loại. Dưới mức cần thì điểm combo giảm nhanh.</dd>
       <dt>Khi nào ghi “đạt”</dt><dd>Không thiếu loại nào, cân bằng đủ mức cần và đủ chấm: Đủ bộ 16, Mạnh sớm 10, Thẻ và thành phố 10, Xâm lấn 8. Chưa đạt vẫn được tính một phần điểm.</dd>
       <dt>Hướng chính</dt><dd>Mạnh sớm, Thẻ và thành phố, Xâm lấn dùng chung tài nguyên. Hướng mạnh nhất tính đủ điểm, hai hướng còn lại tính một nửa.</dd>
@@ -845,19 +847,32 @@ const Engine = (() => {
     }
     return lo / t;
   }
+  /* Quy đổi qua cảng 2:1 đang giữ: mỗi loại khác được thêm 1/4 số chấm của loại cảng, tối thiểu 0,5.
+   * Dùng cho điểm tranh chấp (tính đủ) và combo (tính 1/4 phần tăng, để chỉ tăng nhẹ).
+   * Không phải tài nguyên thật: sản lượng, đủ loại, độc quyền... không dùng số này. */
+  const PORT2_SHARE = 1 / 4, PORT2_MIN = 0.5, PORT2_COMBO = 0.25;
+  const portGive = pips => pips > 0 ? Math.max(PORT2_MIN, pips * PORT2_SHARE) : 0;
+  function withPorts(P, ports) {
+    const out = zero(); RES.forEach(r => { out[r] = P[r]; ports.forEach(t => { if (t !== '3:1' && t !== r) out[r] += portGive(P[t]); }); });
+    return out;
+  }
   const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
   /* guess = số chấm giả định mỗi loại mà nhà thứ 2 sẽ mang về (chỉ dùng ở lượt 1) */
   function comboInfo(ctx, P0, S, guess = 0) {
     const W = ctx.W, P = zero(), by = {}; RES.forEach(r => { P[r] = P0[r] + guess; });
     const tilt = { full: 1, early: 1.4 - 0.8 * W.phase, rush: 1.4 - 0.8 * W.phase, dev: 0.6 + 0.8 * W.phase, port: 1 };
+    const ports = portsOf(ctx, S), eff = withPorts(P0, ports), conv = ports.some(t => t !== '3:1' && P0[t]);
+    RES.forEach(r => { eff[r] += guess; });
     COMBOS.forEach(c => {
       if (!c.f) return;
+      const worth = b => W.combos[c.k] * tilt[c.k] * c.amp * b.amt * b.bal * Math.min(1, b.bal / c.need);
       const { amt, bal } = balance(P, c.f), miss = c.f.filter(([r]) => !P[r]).map(([r]) => r);
-      by[c.k] = { amt, bal, miss, ok: !miss.length && bal >= c.need && amt >= c.min, pts: W.combos[c.k] * tilt[c.k] * c.amp * amt * bal * Math.min(1, bal / c.need) };
+      by[c.k] = { amt, bal, miss, ok: !miss.length && bal >= c.need && amt >= c.min, pts: worth({ amt, bal }) };
+      if (conv) by[c.k].pts += PORT2_COMBO * Math.max(0, worth(balance(eff, c.f)) - by[c.k].pts);
     });
     const main = DIRS.reduce((a, b) => by[b].pts > by[a].pts ? b : a);
     DIRS.forEach(k => { if (k !== main) by[k].pts *= SHARED; });
-    const ports = portsOf(ctx, S), pc = COMBOS[4];
+    const pc = COMBOS[4];
     by.port = { amt: 0, bal: 0, miss: [], ok: false, pts: 0, type: null };
     if (ports.length) {
       const two = ports.filter(t => t !== '3:1').sort((a, b) => P[b] - P[a])[0], bal = tradedBalance(P, ports);
@@ -1081,16 +1096,24 @@ const Engine = (() => {
     const gain = port ? Math.min(need, conv(port.types) * port.k) : 0;
     return { score: (have + gain) * 10 / (5 * DEV_MIN), port, gain, P };
   }
-  /* Tranh chấp, tối đa 9: 2 × min(Gỗ, Gạch), mỗi loại tính tới 4 chấm; có Lúa +0,5, có Cừu +0,5.
+  /* Tranh chấp, tối đa 9 (9,5 khi có cảng 3:1): 2 × min(Gỗ, Gạch), mỗi loại tính tới 4 chấm; có Lúa +0,5, có Cừu +0,5.
    * Thiếu Gỗ hoặc Gạch thì chỉ có mức mặc định 0,5, không được cộng Lúa, Cừu. */
   const CONTEST_MIN = 0.5;
-  const contestFinal = P => { const k = Math.min(P.wood, P.brick, 4); return k ? 2 * k + (P.wheat ? 0.5 : 0) + (P.sheep ? 0.5 : 0) : CONTEST_MIN; };
+  /* Cảng đang giữ: cảng 2:1 quy đổi theo withPorts (10 Gỗ + cảng Gỗ = thêm 2,5 Gạch);
+   * cảng 3:1 chỉ cộng nhẹ 0,5 điểm. Trả về cả số chấm sau quy đổi (eff) để giải thích. */
+  const PORT3_BONUS = 0.5;
+  function contestInfo(P, ports = []) {
+    const eff = withPorts(P, ports);
+    const k = Math.min(eff.wood, eff.brick, 4), wheat = k > 0 && eff.wheat >= 1, sheep = k > 0 && eff.sheep >= 1, any = ports.includes('3:1');
+    return { eff, k, wheat, sheep, any, score: Math.max(CONTEST_MIN, 2 * k + (wheat ? 0.5 : 0) + (sheep ? 0.5 : 0)) + (any ? PORT3_BONUS : 0) };
+  }
+  const contestFinal = (P, ports) => contestInfo(P, ports).score;
   /* Tỉ lệ mỗi người giữ được ở một chỗ cùng tranh, theo điểm tranh chấp */
   const splitShare = (mine, all) => { const t = all.reduce((a, b) => a + b, 0); return t ? mine / t : 1 / all.length; };
   /* houses[p] = điểm các lượt đặt nhà của người p (tính tại lúc đặt) */
   function finalScores(ctx, houses) {
     const ids = ctx.sets.map((_, p) => p), costs = ids.map(p => roadCost(ctx.placements, p, PORT_REACH));
-    const con = ctx.prods.map(contestFinal);
+    const conInfo = ctx.prods.map((P, p) => contestInfo(P, portsOf(ctx, ctx.sets[p]))), con = conInfo.map(c => c.score);
     /* chỗ chỉ cần thêm đúng 1 đường và 1 nhà */
     const spots = costs.map(c => [...c].filter(([v, d]) => d === 1 && isLegal(v, ctx.placements)).map(([v]) => v));
     return ids.map(p => {
@@ -1099,14 +1122,14 @@ const Engine = (() => {
         return { v, full, share, rivals: near.filter(q => q !== p), score: full / 2 * share };
       }).sort((a, b) => b.score - a.score);
       const dev = devFinal(ctx, p, costs), bonus = opts[0] || null;
-      return { p, houses: houses[p], dev, contest: con[p], bonus, opts, total: houses[p].reduce((a, b) => a + b, 0) + dev.score + con[p] + (bonus ? bonus.score : 0) };
+      return { p, houses: houses[p], dev, contest: con[p], con: conInfo[p], bonus, opts, total: houses[p].reduce((a, b) => a + b, 0) + dev.score + con[p] + (bonus ? bonus.score : 0) };
     }).sort((a, b) => b.total - a.total);
   }
 
   return { RES, RES_VI, PIPS, pipsOf, isRed, TOKENS_AR, TERRAIN_COUNT, PORT_TYPES, ROWS, SIZE, G, DEFAULTS, COMPONENTS, COMBOS, comboInfo, mergeWeights, GUESS, rng, shuffle,
     clusters, checkBoard, generate, beginnerBoard, parseConfig, toConfig, draftOrder, isLegal, legalVerts, makeCtx, prodOf, portsOf,
     robberRates, monoInfo, evaluate, quick, pickMove, sum,
-    BOT_RANGE, pickBot, roadCost, contestFinal, splitShare, finalScores };
+    BOT_RANGE, pickBot, roadCost, contestFinal, portGive, splitShare, finalScores };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 </script>
@@ -1351,6 +1374,12 @@ if (typeof module !== 'undefined') module.exports = Engine;
   }
 
   /* ---------- Kết quả chung cuộc ---------- */
+  function contestWhy(f, P) {
+    const c = f.con, num = x => String(+x.toFixed(2)).replace('.', ','), n = r => num(c.eff[r]), two = E.portsOf(ctx, ctx.sets[f.p]).filter(t => t !== '3:1' && P[t]);
+    const conv = two.length ? `${two.map(t => `${portName(t)} với ${P[t]} chấm: thêm ${num(E.portGive(P[t]))} chấm mỗi loại khác`).join('; ')}. ` : '';
+    const base = c.k ? `Gỗ ${n('wood')}, Gạch ${n('brick')}: 2 × ${num(c.k)}${c.wheat ? ', có Lúa +0,5' : ''}${c.sheep ? ', có Cừu +0,5' : ''}` : `Thiếu ${names(['wood', 'brick'].filter(r => !P[r]))} nên chỉ có mức mặc định 0,5`;
+    return conv + base + (c.any ? ', cảng 3:1 +0,5.' : '.');
+  }
   function resultRow(f, i) {
     const P = f.dev.P, pt = f.dev.port, b = f.bonus, full = RES.filter(r => P[r] >= 3), low = RES.filter(r => P[r] && P[r] < 3), none = RES.filter(r => !P[r]);
     const cells = [['Nhà 1', f.houses[0]], ['Nhà 2', f.houses[1]], ['Phát triển', f.dev.score], ['Tranh chấp', f.contest], ['Bonus', b ? b.score : 0]];
@@ -1359,7 +1388,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
     const why = [
       ...mine.map((h, k) => [`Nhà ${k + 1}`, `Đỉnh ${h.v + 1}, hạng ${h.rank}/${h.n} lúc đặt${h.rank > 1 ? `, kém chỗ tốt nhất ${f1(h.best - h.total)}` : ''}.`]),
       ['Phát triển', `${full.length ? `Đủ 3 chấm: ${names(full)}. ` : ''}${low.length ? `Còn ít: ${low.map(r => `${RES_VI[r]} ${P[r]}`).join(', ')}. ` : ''}${none.length ? `Thiếu: ${names(none)}. ` : ''}${full.length < 5 ? portTxt : ''}`],
-      ['Tranh chấp', P.wood && P.brick ? `Gỗ ${P.wood}, Gạch ${P.brick}: 2 × ${Math.min(4, P.wood, P.brick)}${P.wheat ? ', có Lúa +0,5' : ''}${P.sheep ? ', có Cừu +0,5' : ''}.` : `Thiếu ${names(['wood', 'brick'].filter(r => !P[r]))} nên chỉ có mức mặc định 0,5.`],
+      ['Tranh chấp', contestWhy(f, P)],
       ['Bonus', b ? `Đỉnh ${b.v + 1} trị giá ${f1(b.full)}, chưa xây nên tính nửa còn ${f1(b.full / 2)}${b.rivals.length ? `; tranh với ${b.rivals.map(q => `P${q + 1}`).join(', ')} nên giữ ${pct(b.share)}` : ''}.` : 'Không còn chỗ nào chỉ cần 1 đường và 1 nhà.'],
     ];
     return `<li class="res${f.p === S.me ? ' me' : ''}"><div class="rhead"><span class="rk">${i + 1}</span>${pawn(f.p, 1)}<b>${playing() ? who(f.p) : pname(f.p) + (f.p === S.me ? ' (tôi)' : '')}</b><span class="sc">${f1(f.total)}</span></div>
