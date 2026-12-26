@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Catan: chọn chỗ đặt nhà</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #e9f0f2; --panel: #ffffff; --panel-2: #f3f7f8; --ink: #14262d; --ink-2: #51666f; --line: #d2dee2;
+  --accent: #8f2a6e; --accent-ink: #ffffff; --accent-wash: #f7e8f1; --neg: #b8690a; --track: #e6edef;
+  --bad: #b3261e; --bad-wash: #fcebe9; --good: #1d6b43; --focus: #1f6feb;
+  --sea: #3f8fb0; --sea-2: #347f9f; --sand: #f0dfb4;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d181c; --panel: #17252b; --panel-2: #1e2f36; --ink: #e7f0f2; --ink-2: #9db2ba; --line: #2c4048;
+    --accent: #d678b4; --accent-ink: #1c0713; --accent-wash: #3a2032; --neg: #c27a1c; --track: #26383f;
+    --bad: #ff9a90; --bad-wash: #3b201e; --good: #7fd3a4; --focus: #7ab4ff;
+    --sea: #245a70; --sea-2: #1d4d61; --sand: #cdbb8c;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+h2 { font-size: 14px; margin: 0 0 10px; }
+p { margin: 0; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.top { position: relative; display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; padding: 14px 20px 4px; }
+.top p { color: var(--ink-2); }
+.top .btn { margin-left: auto; }
+.layout { display: grid; grid-template-columns: 272px minmax(0, 1fr) 372px; gap: 14px; padding: 10px 20px 28px; align-items: start; }
+.col { display: grid; gap: 14px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; min-width: 0; }
+
+.btn { min-height: 34px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-weight: 550; }
+.btn:hover:not(:disabled) { background: var(--panel-2); border-color: var(--ink-2); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+.btn[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); }
+.btn.full { width: 100%; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.field { display: grid; gap: 4px; margin-top: 10px; }
+.field > span, .legend { color: var(--ink-2); font-size: 12.5px; }
+.field select, .field input { width: 100%; min-height: 34px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; }
+.check input { margin: 3px 0 0; accent-color: var(--accent); }
+.legend { margin: 12px 0 0; }
+.status { margin-top: 12px; padding: 9px 11px; border-radius: 8px; background: var(--panel-2); font-size: 13px; }
+.status strong { display: block; }
+.status.ok strong { color: var(--good); }
+.status.bad { background: var(--bad-wash); } .status.bad strong { color: var(--bad); }
+.status ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* hệ số */
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-top: 10px; font-size: 13px; }
+.slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; }
+.slider output { font-variant-numeric: tabular-nums; font-weight: 600; }
+.ends { display: flex; justify-content: space-between; gap: 8px; color: var(--ink-2); font-size: 11.5px; }
+.hint { color: var(--ink-2); font-size: 12.5px; margin-top: 6px; }
+details > summary { cursor: pointer; font-weight: 550; margin-top: 12px; }
+
+/* lượt đặt */
+.draft { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+.draft li { display: grid; justify-items: center; gap: 2px; min-width: 42px; padding: 5px 4px 3px; border-radius: 8px; border: 1px solid transparent; font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.draft li.now { border-color: var(--accent); background: var(--accent-wash); color: var(--ink); font-weight: 600; }
+.draft .gap { min-width: 0; width: 1px; padding: 0; background: var(--line); border-radius: 0; align-self: stretch; }
+.pawn { width: 24px; height: 24px; border-radius: 6px; display: inline-grid; place-items: center; font-weight: 700; font-size: 12px; border: 1.5px solid #1b2226; flex: none; }
+.pawn.sm { width: 20px; height: 20px; font-size: 11px; border-radius: 5px; }
+.turnrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0; }
+.turnrow .btn { flex: none; }
+.turnline { font-weight: 550; }
+
+/* bàn cờ */
+.boardwrap { position: relative; margin-top: 10px; }
+#board { display: block; width: 100%; height: auto; max-height: 74vh; user-select: none; touch-action: manipulation; }
+#board text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; text-anchor: middle; pointer-events: none; }
+#board .tok { font-family: Georgia, "Times New Roman", serif; font-weight: 700; }
+.vx { cursor: pointer; }
+.vx .mark { stroke: #fff; stroke-width: 2; }
+.vx.hot .mark { stroke: #14262d; stroke-width: 3; }
+.vx.sel .mark { stroke: #ffd84d; stroke-width: 4; }
+.editing .hex, .editing .port { cursor: pointer; }
+.editing .hex:hover polygon.face, .editing .port:hover circle { stroke: #ffd84d; stroke-width: 4; }
+.rd { cursor: pointer; }
+.scale { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.scale i { width: 110px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #fbe9f3, #e7b3d1, #c76aa3, #9a2f78, #5f0f46); }
+.under { display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-top: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel); padding: 6px 11px; min-height: 32px; border-left: 1px solid var(--line); }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent-wash); font-weight: 600; }
+.seg button:disabled { opacity: .45; cursor: default; }
+.seg button:focus-visible { outline-offset: -2px; }
+#tip { position: absolute; z-index: 5; pointer-events: none; background: #14262d; color: #f2f7f8; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; max-width: 250px; box-shadow: 0 4px 14px rgb(0 0 0 / .25); }
+#tip b { font-size: 13.5px; }
+#pop { position: absolute; z-index: 6; width: 236px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; box-shadow: 0 8px 28px rgb(0 0 0 / .28); }
+#pop .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#pop .nums { grid-template-columns: repeat(5, 1fr); margin-top: 10px; }
+#pop button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 4px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); font-size: 13px; }
+#pop button:hover { border-color: var(--ink-2); }
+#pop button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); font-weight: 650; }
+
+/* tài nguyên */
+.ric { width: 20px; height: 20px; border-radius: 5px; display: inline-grid; place-items: center; flex: none; vertical-align: middle; }
+.ric svg { width: 14px; height: 14px; display: block; }
+.hx { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.hx.red b { color: var(--bad); }
+.hxs { display: inline-flex; gap: 9px; flex-wrap: wrap; }
+
+/* danh sách + chi tiết */
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.list button[data-pick] { width: 100%; display: grid; grid-template-columns: 20px 48px minmax(0, 1fr); gap: 2px 8px; align-items: center; text-align: left; padding: 7px 8px; border: 1px solid transparent; border-radius: 8px; background: none; }
+.list button[data-pick]:hover { background: var(--panel-2); }
+.list button[data-pick][aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); }
+.list .rk { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.list .sc { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.list .tags { grid-column: 3; }
+.tags { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12.5px; color: var(--ink-2); }
+.dhead { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.big { font-size: 40px; line-height: 1; font-weight: 650; letter-spacing: -.02em; }
+.big small { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.roads { margin: 12px 0; display: grid; gap: 6px; }
+.roads .opt { display: flex; gap: 8px; align-items: baseline; text-align: left; width: 100%; border: 1px solid var(--line); background: none; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.roads .opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); }
+.bars { margin: 14px 0 0; }
+.bar { display: grid; grid-template-columns: 128px minmax(0, 1fr) 46px; gap: 0 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.bar dt { font-weight: 550; font-size: 13px; }
+.bar .plot { position: relative; height: 10px; }
+.bar .plot::before { content: ""; position: absolute; left: var(--zero); top: -5px; bottom: -5px; width: 1px; background: var(--ink-2); opacity: .5; }
+.bar .plot i { position: absolute; top: 0; height: 10px; }
+.bar .plot i.pos { background: var(--accent); border-radius: 0 4px 4px 0; }
+.bar .plot i.neg { background: var(--neg); border-radius: 4px 0 0 4px; }
+.bar .val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; margin: 0; }
+.bar .why { grid-column: 1 / -1; margin: 2px 0 0; color: var(--ink-2); font-size: 12.5px; }
+.sumrow { display: flex; justify-content: space-between; border-top: 2px solid var(--ink-2); padding-top: 7px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* bảng */
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+th, td { padding: 7px 8px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+thead th { border-top: 0; font-weight: 550; color: var(--ink-2); vertical-align: bottom; }
+th:first-child, td:first-child { text-align: left; }
+tbody th { font-weight: 600; }
+td small { color: var(--ink-2); display: block; font-size: 11.5px; }
+td.mono { background: var(--accent-wash); font-weight: 700; } td.mono small { color: var(--ink); font-weight: 600; }
+td.none { color: var(--bad); }
+tr.me th::after { content: " (tôi)"; color: var(--ink-2); font-weight: 500; }
+td.cb { white-space: normal; min-width: 104px; }
+h3.sub { font-size: 14.5px; margin: 18px 0 4px; }
+.combos th small { display: block; font-weight: 500; font-size: 11.5px; color: var(--ink-2); }
+.combos tbody th { white-space: normal; }
+.combos em { font-style: normal; font-weight: 500; font-size: 11.5px; color: var(--accent); }
+.combos tr.got td:nth-child(4) { color: var(--good); font-weight: 650; }
+tr.mine td { background: var(--panel-2); font-weight: 600; }
+tfoot td, tfoot th { color: var(--ink-2); font-weight: 500; }
+
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); width: min(680px, calc(100vw - 32px)); padding: 18px; }
+dialog::backdrop { background: rgb(8 20 26 / .55); }
+dialog textarea { width: 100%; height: min(46vh, 380px); font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--panel-2); resize: vertical; margin: 10px 0; }
+.msg { min-height: 20px; margin: 0 0 8px; font-size: 13px; } .msg.err { color: var(--bad); } .msg.fine { color: var(--good); }
+#help { width: min(760px, calc(100vw - 24px)); padding: 0; max-height: min(86vh, 900px); }
+#help .bar1 { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#help .bar1 h2 { margin: 0; font-size: 17px; }
+#help .body { padding: 4px 20px 20px; }
+#help h3 { font-size: 14.5px; margin: 18px 0 4px; }
+#help ol { margin: 0; padding-left: 20px; }
+#help dl { margin: 0; display: grid; grid-template-columns: 190px minmax(0, 1fr); }
+#help dt, #help dd { margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
+#help dt { font-weight: 600; padding-right: 14px; }
+@media (max-width: 600px) { #help dl { grid-template-columns: minmax(0, 1fr); } #help dd { border-top: 0; padding-top: 0; } #help dt { padding-bottom: 2px; } }
+code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--panel-2); padding: 1px 4px; border-radius: 4px; }
+
+@media (max-width: 1240px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 360px; }
+  .col.left { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+}
+/* chế độ Chơi, kết quả */
+.top .seg { margin-left: 4px; }
+.seg.wide { display: flex; margin-top: 4px; } .seg.wide button { flex: 1; min-height: 38px; }
+.seats { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; } .seats li { display: flex; gap: 6px; align-items: center; }
+.verdict { font-size: 22px; margin: 0 0 4px; }
+.res { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; }
+.res.me { border-color: var(--accent); background: var(--accent-wash); }
+.rhead { display: flex; align-items: center; gap: 8px; } .rhead .sc { margin-left: auto; }
+.cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 8px 0 0; text-align: center; }
+.cells div { display: flex; flex-direction: column-reverse; } .cells dt { font-size: 11.5px; color: var(--ink-2); white-space: nowrap; } .cells dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.res summary { margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.whys { margin: 6px 0 0; font-size: 13px; display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 5px 8px; } .whys dt { font-weight: 600; } .whys dd { margin: 0; }
+#tabs, #mbar, #quickmap { display: none; }
+[data-mode="play"] .only-an, [data-mode="analyze"] #play { display: none; }
+[data-mode="play"] .layout { grid-template-columns: minmax(0, 1fr) 372px; }
+[data-mode="play"]:not([data-state="done"]) #listcard { display: none; }
+[data-state="setup"] .layout { grid-template-columns: minmax(0, 460px); justify-content: center; }
+[data-state="setup"] .card:not(#play) { display: none; }
+[data-state="setup"] .col:not(.last) { display: none; }
+@media (hover: hover) { .vx:hover .mark { stroke: #14262d; stroke-width: 3; } }
+
+@media (max-width: 940px) {
+  body { font-size: 15px; padding-bottom: calc(84px + env(safe-area-inset-bottom)); -webkit-text-size-adjust: 100%; }
+  /* từ 16px trở lên thì iPhone không tự phóng to khi bấm vào ô nhập */
+  .field select, .field input, dialog textarea { font-size: 16px; min-height: 44px; }
+  .btn, .seg button, #pop button, .roads .opt { min-height: 44px; }
+  .check { padding: 6px 0; margin-top: 0; } .check input { width: 20px; height: 20px; margin-top: 1px; flex: none; }
+  .slider input { height: 32px; } details > summary { padding: 8px 0; margin-top: 4px; }
+  .top { padding: calc(10px + env(safe-area-inset-top)) 12px 2px; align-items: center; gap: 8px; }
+  .top h1 { flex: 1; font-size: 17px; } .top p { display: none; } .top .btn { margin: 0; }
+  .top .seg { order: 3; width: 100%; margin: 0; } .top .seg button { flex: 1; }
+  .layout, [data-mode="play"] .layout { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 8px max(8px, env(safe-area-inset-right)) 16px max(8px, env(safe-area-inset-left)); }
+  .col { display: contents; }
+  .card { padding: 12px; }
+  #boardcard { order: 1; padding: 10px 6px; display: flex; flex-direction: column; } #boardcard .under { order: 1; } #boardcard .tools { order: 2; margin-top: 10px; } #boardcard > :not(.boardwrap) { margin-left: 6px; margin-right: 6px; }
+  #tabs { order: 2; display: flex; } #tabs button { flex: 1; padding: 6px 4px; font-size: 14px; }
+  .card.tabbed { order: 3; } #play { order: 2; }
+  /* phân tích: mỗi lần chỉ mở một nhóm thẻ */
+  [data-mode="analyze"] .card.tabbed { display: none; }
+  [data-mode="analyze"][data-tab="list"] #listcard, [data-mode="analyze"][data-tab="detail"] #detail,
+  [data-mode="analyze"][data-tab="res"] #rescard, [data-mode="analyze"][data-tab="set"] .left .card { display: block; }
+  [data-mode="play"] #tabs { display: none; } [data-mode="play"]:not([data-state="done"]) #detail { display: none; }
+  [data-mode="play"][data-state="done"] #play { order: 0; } [data-mode="play"] #listcard { order: 2; } .roads .opt { align-items: center; }
+  .boardwrap { margin-top: 6px; } #board { max-height: 78vh; }
+  .draft { flex-wrap: nowrap; gap: 3px; } .draft li { min-width: 0; flex: 1; padding: 4px 0 2px; } .draft .gap { flex: none; }
+  .turnrow { margin: 8px 0; }
+  .tools { display: grid; grid-template-columns: 1fr 1fr; } .tools .btn { padding: 6px; } #toMe { grid-column: 1 / -1; } #quickmap { display: block; grid-column: 1 / -1; }
+  .under .seg { width: 100%; } .under .seg button { flex: 1; padding: 6px 4px; font-size: 14px; }
+  th:first-child, #table th:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; }
+  #mbar { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; min-height: 64px;
+    padding: 9px max(12px, env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(0 0 0 / .12); }
+  .minfo { flex: 1; min-width: 0; display: grid; gap: 2px; } .minfo small { color: var(--ink-2); font-size: 12.5px; } .minfo b { color: var(--ink); } .minfo .hxs { gap: 7px; flex-wrap: nowrap; }
+  #mbar .btn { flex: none; padding: 6px 11px; } #mbar .btn.full { flex: 1; } .mwait { display: flex; gap: 8px; align-items: center; font-weight: 550; }
+  dialog, #help { width: calc(100vw - 16px); max-width: none; max-height: calc(100dvh - 24px); } dialog .row .btn { flex: 1 1 40%; }
+}
+/* điện thoại nằm ngang: bàn cờ vừa chiều cao, trừ thanh dưới */
+@media (max-width: 940px) and (max-height: 500px) { #board { max-height: calc(100dvh - 80px); } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-wood" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2 5.5 11H9l-5 7h6.5v4h3v-4H20l-5-7h3.5z"/></symbol>
+  <symbol id="i-brick" viewBox="0 0 24 24"><path fill="currentColor" d="M2.5 13h9v6.5h-9zM12.8 13h9v6.5h-9zM7.5 5h9v6.5h-9z"/></symbol>
+  <symbol id="i-sheep" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="7.5" cy="11.5" r="4"/><circle cx="12" cy="9" r="4.3"/><circle cx="11" cy="13.5" r="4.3"/><circle cx="15" cy="12.5" r="4"/><ellipse cx="20" cy="9.5" rx="2.5" ry="3.2"/><path d="M8 16h2v5H8zM13.5 16h2v5h-2z"/></g></symbol>
+  <symbol id="i-wheat" viewBox="0 0 24 24"><g fill="currentColor"><path d="M11.2 7h1.6v15h-1.6z"/><ellipse cx="12" cy="4.5" rx="1.9" ry="3.2"/><ellipse cx="8.4" cy="8.6" rx="1.8" ry="3.2" transform="rotate(-38 8.4 8.6)"/><ellipse cx="15.6" cy="8.6" rx="1.8" ry="3.2" transform="rotate(38 15.6 8.6)"/><ellipse cx="8.4" cy="13.6" rx="1.8" ry="3.2" transform="rotate(-38 8.4 13.6)"/><ellipse cx="15.6" cy="13.6" rx="1.8" ry="3.2" transform="rotate(38 15.6 13.6)"/></g></symbol>
+  <symbol id="i-ore" viewBox="0 0 24 24"><path fill="currentColor" d="M1.5 20.5 8 8l3.5 5L15.5 4l7 16.5z"/></symbol>
+  <symbol id="i-desert" viewBox="0 0 24 24"><path fill="currentColor" d="M10 22V5a2 2 0 0 1 4 0v8h2V9a1.5 1.5 0 0 1 3 0v5a2 2 0 0 1-2 2h-3v6zM10 17H7a2 2 0 0 1-2-2v-4a1.5 1.5 0 0 1 3 0v3h2z"/></symbol>
+  <symbol id="i-any" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v13M4.5 13.5a7.5 7.5 0 0 0 15 0M8.5 11.2h7"/></g></symbol>
+  <symbol id="i-robber" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a4.2 4.2 0 0 1 2.5 7.6c2 1.5 3 5.2 3.2 9.4H6.3c.2-4.2 1.2-7.9 3.2-9.4A4.2 4.2 0 0 1 12 2zM4.8 20h14.4v2.3H4.8z"/></symbol>
+</svg>
+
+<header class="top">
+  <h1>Catan: chọn chỗ đặt nhà</h1>
+  <p>1 điểm tương đương 1 lá bài kỳ vọng trong 36 lượt đổ xúc xắc.</p>
+  <div class="seg" id="mode" role="group" aria-label="Chế độ"><button data-m="analyze">Phân tích</button><button data-m="play">Chơi</button></div>
+  <button class="btn" id="guide" aria-haspopup="dialog">Hướng dẫn</button>
+</header>
+
+<main class="layout">
+  <div class="col left only-an">
+    <section class="card tabbed" aria-labelledby="h-map">
+      <h2 id="h-map">Bản đồ</h2>
+      <button class="btn primary full" id="gen">Tạo map ngẫu nhiên</button>
+      <label class="field"><span>Seed (nhập lại seed để ra đúng map cũ)</span><input id="seed" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Cách rải số</span>
+        <select id="numbers"><option value="spiral">Xoắn ốc A–R (luật)</option><option value="random">Ngẫu nhiên, tách 6/8 (luật)</option></select></label>
+      <label class="field"><span>Cảng</span>
+        <select id="ports"><option value="random">Xáo 9 miếng cảng (luật)</option><option value="fixed">Theo khung in sẵn</option></select></label>
+      <p class="legend">Cân bằng thêm, ngoài luật</p>
+      <label class="check"><input type="checkbox" id="noCluster"><span>Không có cụm 3 ô cùng tài nguyên</span></label>
+      <label class="check"><input type="checkbox" id="noSameNumber"><span>Hai ô cùng số không kề nhau</span></label>
+      <label class="check"><input type="checkbox" id="noLowPair"><span>Ô 2 và ô 12 không kề nhau</span></label>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="edit" aria-pressed="false">Sửa map</button>
+        <button class="btn" id="cfg">Config JSON</button>
+        <button class="btn" id="beginner">Map mẫu trong luật</button>
+      </div>
+      <div id="mapstatus" class="status" role="status"></div>
+    </section>
+
+    <section class="card tabbed" aria-labelledby="h-game">
+      <h2 id="h-game">Ván chơi</h2>
+      <label class="field" style="margin-top:0"><span>Số người chơi</span><select id="players"><option>2</option><option>3</option><option>4</option></select></label>
+      <label class="field"><span>Tôi là</span><select id="me"></select></label>
+      <label class="field"><span>Máy chọn chỗ</span><select id="noise"><option value="0">Luôn lấy chỗ điểm cao nhất</option><option value="1.2">Giống người: chọn trong top 3</option></select></label>
+    </section>
+
+    <section class="card tabbed" aria-labelledby="h-w">
+      <h2 id="h-w">Hệ số chấm điểm</h2>
+      <div id="robberSliders"></div>
+      <p class="hint" id="robberHint"></p>
+      <div id="phaseSlider"></div>
+      <div class="ends" aria-hidden="true"><span>Mở rộng sớm</span><span>Thành phố, thẻ</span></div>
+      <details><summary>Vai trò từng tài nguyên</summary>
+        <p class="legend">Đầu game</p><div id="earlySliders"></div>
+        <p class="legend">Giữa và cuối game</p><div id="lateSliders"></div>
+      </details>
+      <details><summary>Hệ số từng combo</summary><div id="comboSliders"></div></details>
+      <details><summary>Hệ số khác</summary><div id="sliders"></div></details>
+      <button class="btn" id="resetW" style="margin-top:12px">Về mặc định</button>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card" id="boardcard" aria-label="Bàn cờ">
+      <ol class="draft" id="draft"></ol>
+      <div class="turnrow"><p class="turnline" id="turnline" role="status"></p><button class="btn only-an" id="hide" aria-pressed="false">Ẩn điểm</button></div>
+      <div class="row tools only-an">
+        <button class="btn" id="toMe">Máy đặt tới lượt tôi</button>
+        <button class="btn" id="step">Máy đặt lượt này</button>
+        <button class="btn" id="all">Máy đặt hết</button>
+        <button class="btn" id="undo">Hoàn tác</button>
+        <button class="btn" id="clear">Bỏ hết quân</button>
+        <button class="btn" id="quickmap">Map mới</button>
+      </div>
+      <div class="boardwrap" id="wrap">
+        <svg id="board" viewBox="-350 -303 700 606" role="img" aria-label="Bàn cờ Catan"></svg>
+        <div id="tip" hidden></div>
+        <div id="pop" hidden></div>
+      </div>
+      <div class="under only-an">
+        <div class="seg" id="show" role="group" aria-label="Hiển thị trên các đỉnh">
+          <button data-v="top">Top 5</button><button data-v="all">Mọi điểm</button><button data-v="ids">Số đỉnh</button><button data-v="none">Chỉ bàn cờ</button>
+        </div>
+        <label class="check" style="margin:0"><input type="checkbox" id="risk"><span>% thời gian bị robber chặn</span></label>
+        <div class="scale" id="scale"></div>
+      </div>
+    </section>
+
+    <section class="card tabbed" id="rescard" aria-labelledby="h-res">
+      <h2 id="h-res">Tài nguyên và thế độc quyền</h2>
+      <div class="scroll"><table id="table"></table></div>
+      <p class="hint">Số lớn là tổng chấm (số lá kỳ vọng trong 36 lượt đổ). Phần trăm là tỉ lệ nguồn cung người đó nắm, đã tính cả những chỗ đối thủ còn có thể chiếm. Ô tô màu: từ 4 chấm và nắm từ 50% trở lên.</p>
+    </section>
+  </div>
+
+  <div class="seg" id="tabs" role="group" aria-label="Nội dung bên dưới bàn cờ"><button data-t="list">Gợi ý</button><button data-t="detail">Chi tiết</button><button data-t="res">Tài nguyên</button><button data-t="set">Cài đặt</button></div>
+
+  <div class="col last">
+    <section class="card" id="play" aria-label="Ván chơi với bot"></section>
+    <section class="card tabbed" id="listcard" aria-labelledby="h-top"><h2 id="h-top">Vị trí tốt nhất</h2><ol class="list" id="list"></ol></section>
+    <section class="card tabbed" id="detail" aria-label="Chi tiết điểm"></section>
+  </div>
+</main>
+<div id="mbar" role="region" aria-label="Vị trí đang chọn"></div>
+
+<dialog id="help" aria-labelledby="h-help">
+  <div class="bar1"><h2 id="h-help">Hướng dẫn</h2><button class="btn" data-close>Đóng</button></div>
+  <div class="body">
+    <h3>Bắt đầu nhanh</h3>
+    <ol>
+      <li>Tạo map ngẫu nhiên, hoặc nhập bàn thật của bạn bằng “Sửa map” hay “Config JSON”.</li>
+      <li>Chọn số người chơi và ghế của bạn.</li>
+      <li>Bấm “Máy đặt tới lượt tôi”, hoặc tự đặt thay cho từng người.</li>
+      <li>Xem các vị trí được gợi ý rồi đặt nhà. Muốn tự kiểm tra thì bấm “Ẩn điểm” trước, chọn chỗ, rồi “Hiện điểm”.</li>
+    </ol>
+
+    <h3>Chế độ Chơi</h3>
+    <dl>
+      <dt>Cách chơi</dt><dd>Chọn “Chơi” ở đầu trang, chọn số người và độ khó từng bot. Map và lượt đi của bạn là ngẫu nhiên. Mỗi người đặt 2 nhà theo thứ tự rắn, điểm chỉ hiện khi đặt xong. Tổng điểm cao nhất thắng.</dd>
+      <dt>Độ khó của bot</dt><dd>Bot xét các chỗ điểm cao nhất: Dễ 8 chỗ, Vừa 4, Khó 2. Xác suất chọn mỗi chỗ bằng điểm của nó chia cho tổng điểm các chỗ đang xét.</dd>
+      <dt>Hệ số</dt><dd>Ván chơi dùng chung các hệ số chấm điểm bạn đang đặt ở Phân tích.</dd>
+    </dl>
+
+    <h3>Điểm chung cuộc</h3>
+    <dl>
+      <dt>Nhà 1, Nhà 2</dt><dd>Điểm của hai lượt đặt, tính tại lúc đặt.</dd>
+      <dt>Phát triển (tối đa 10)</dt><dd>Mỗi loại tài nguyên đủ 3 chấm được 2 điểm, ít hơn thì tính theo tỉ lệ. Phần dư trên 3 chấm bù cho loại thiếu qua cảng gần nhất, theo giá 2:1 hoặc 3:1. Cảng đang giữ bù đủ; cần thêm 1 đường còn 60%, 2 đường còn 40%; xa hơn thì không tính. Một đối thủ cũng ở gần làm phần bù còn 2/3, hai đối thủ còn 1/2.</dd>
+      <dt>Tranh chấp (tối đa 10)</dt><dd>Mỗi chấm Gỗ và Gạch được 1 điểm, mỗi loại tối đa 4. Thêm 1 điểm nếu Lúa từ 2 chấm, thêm 1 nếu Cừu từ 2 chấm.</dd>
+      <dt>Bonus tài nguyên</dt><dd>Xét các chỗ chỉ cần thêm 1 đường và 1 nhà. Chưa xây nên chỉ tính nửa giá trị. Người khác cũng với tới thì chia theo tỉ lệ điểm tranh chấp, kể cả khi họ có chỗ tốt hơn. Mỗi người chỉ lấy một chỗ cho điểm cao nhất.</dd>
+    </dl>
+
+    <h3>Bản đồ</h3>
+    <dl>
+      <dt>Seed</dt><dd>Mã của map ngẫu nhiên. Nhập lại cùng seed với cùng các lựa chọn bên dưới thì ra đúng map đó.</dd>
+      <dt>Cách rải số</dt><dd>Xoắn ốc A–R: đặt token theo chữ cái, từ một góc đảo đi ngược chiều kim đồng hồ vào giữa, bỏ qua sa mạc. Ngẫu nhiên: xáo token, nhưng ô 6 và 8 không được kề nhau. Cả hai đều đúng luật.</dd>
+      <dt>Cảng</dt><dd>Xáo 9 miếng cảng, hoặc giữ thứ tự in sẵn trên khung.</dd>
+      <dt>Cân bằng thêm</dt><dd>Ba điều kiện ngoài luật để map đều hơn. Bỏ chọn hết nếu muốn đúng luật gốc.</dd>
+      <dt>Sửa map</dt><dd>Bấm vào ô đất hoặc cảng để đổi loại và số. Khung bên dưới báo nếu map lệch luật; bạn vẫn dùng được map đó.</dd>
+      <dt>Config JSON</dt><dd>Dán, mở, tải hoặc chép map. “Chép link” tạo link chứa cả map lẫn quân đang đặt.</dd>
+      <dt>Map mẫu trong luật</dt><dd>Bàn dành cho người mới trong sách luật.</dd>
+    </dl>
+
+    <h3>Ván chơi và đặt quân</h3>
+    <dl>
+      <dt>Máy chọn chỗ</dt><dd>“Luôn lấy chỗ điểm cao nhất”, hoặc “Giống người”: chọn trong top 3, chỗ điểm cao dễ được chọn hơn.</dd>
+      <dt>Đặt bằng tay</dt><dd>Bấm một đỉnh để chọn, bấm đoạn đường nét chấm để đổi hướng, rồi bấm “Đặt nhà”. Dùng chuột thì bấm đúp vào đỉnh để đặt ngay. Trên điện thoại, nút “Đổi đường” và “Đặt nhà” nằm ở thanh dưới cùng.</dd>
+      <dt>Máy đặt tới lượt tôi</dt><dd>Máy đi thay các đối thủ cho tới lượt bạn. “Máy đặt lượt này” đi đúng một lượt, “Máy đặt hết” đi tới cuối.</dd>
+      <dt>Hoàn tác, Bỏ hết quân</dt><dd>Lùi một lượt, hoặc giữ map và xoá mọi quân.</dd>
+    </dl>
+
+    <h3>Hiển thị</h3>
+    <dl>
+      <dt>Ẩn điểm, Hiện điểm</dt><dd>Giấu mọi điểm, thứ hạng và gợi ý đường. Khi hiện lại, bạn thấy chỗ mình chọn xếp hạng mấy; đặt xong thì bảng “Từng lượt đặt” cho biết mỗi lượt kém chỗ tốt nhất bao nhiêu.</dd>
+      <dt>Top 5, Mọi điểm</dt><dd>Ghi điểm trên 5 đỉnh tốt nhất hoặc trên mọi đỉnh hợp lệ. Màu càng đậm điểm càng cao.</dd>
+      <dt>Số đỉnh, Chỉ bàn cờ</dt><dd>Hiện số thứ tự đỉnh để viết config, hoặc bỏ hết dấu trên đỉnh.</dd>
+      <dt>% bị robber chặn</dt><dd>Ước lượng phần thời gian robber đứng trên từng ô với các nhà đang có.</dd>
+      <dt>Bảng tài nguyên</dt><dd>Số chấm mỗi người có và phần nguồn cung họ nắm. Ô tô màu là gần độc quyền.</dd>
+    </dl>
+
+    <h3>Điểm gồm những gì</h3>
+    <dl>
+      <dt>Sản lượng</dt><dd>Số chấm của các ô kề, nhân với giá trị từng tài nguyên.</dd>
+      <dt>Rủi ro bị cướp</dt><dd>Phần sản lượng mất đi khi robber đứng trên ô. Ô 6 và 8 bị nhắm nhiều hơn.</dd>
+      <dt>Đủ loại tài nguyên</dt><dd>Thưởng khi có thêm loại mới. Loại quan trọng như lúa được thưởng nhiều hơn.</dd>
+      <dt>Trùng số</dt><dd>Trừ điểm khi hai ô của bạn cùng một số.</dd>
+      <dt>Combo tài nguyên</dt><dd>Năm combo bên dưới, tính trên cả bộ quân của bạn.</dd>
+      <dt>Cảng biển</dt><dd>Phần lợi so với đổi 4:1, tính trên tài nguyên bạn đang có.</dd>
+      <dt>Đường mở rộng</dt><dd>Chỗ xây tiếp trong vòng 3 đường. Có cả gỗ và gạch thì được tính cao hơn, vì tranh chỗ sớm hơn.</dd>
+      <dt>Độc quyền</dt><dd>Thưởng khi bạn nắm phần lớn một loại, nhất là loại đối thủ đang thiếu.</dd>
+      <dt>Thị trường đối thủ</dt><dd>Loại đối thủ đang khan thì dễ đổi được giá, loại họ dư thì mất giá.</dd>
+      <dt>Chặn đối thủ</dt><dd>Chỗ tốt mà bạn lấy mất của những người còn chưa đặt.</dd>
+      <dt>Bài khởi đầu</dt><dd>Chỉ có ở nhà thứ 2: các lá nhận ngay và thứ xây được liền.</dd>
+    </dl>
+
+    <h3>Năm combo tài nguyên</h3>
+    <dl>
+      <dt>Đủ bộ</dt><dd>Có cả 5 loại. Tỉ lệ lý tưởng 3 Gỗ : 3 Gạch : 2 Cừu : 4 Lúa : 4 Đá. Cần cân bằng từ 70%.</dd>
+      <dt>Mạnh sớm</dt><dd>Gỗ, Gạch, Lúa, Cừu để tự xây đường và nhà. Tỉ lệ 2 Gỗ : 2 Gạch : 1 Cừu : 1 Lúa. Cần từ 60%.</dd>
+      <dt>Thẻ và thành phố</dt><dd>Cừu, Lúa, Đá để tự phát triển. Tỉ lệ 1 Cừu : 3 Lúa : 3 Đá. Cần từ 60%.</dd>
+      <dt>Xâm lấn</dt><dd>Nhiều Gỗ và Gạch, hai loại bằng nhau, để ra đường tranh chỗ. Cần từ 70% và tổng từ 8 chấm.</dd>
+      <dt>Cảng</dt><dd>Cảng 2:1 đúng loại bạn có hơn 4 chấm, càng nhiều càng cao, tối đa ở 10 chấm. Cảng 3:1 được ít hơn và cần tổng trên 16 chấm. Mức cân bằng tính sau khi đổi phần dư qua cảng; cần từ 70%.</dd>
+      <dt>Mức cân bằng</dt><dd>100% là đúng tỉ lệ lý tưởng; loại thiếu nhất kéo cả combo xuống. Bảng ghi “thiếu” khi combo còn vắng hẳn một loại. Dưới mức cần thì điểm combo giảm nhanh.</dd>
+      <dt>Khi nào ghi “đạt”</dt><dd>Không thiếu loại nào, cân bằng đủ mức cần và đủ chấm: Đủ bộ 16, Mạnh sớm 10, Thẻ và thành phố 10, Xâm lấn 8. Chưa đạt vẫn được tính một phần điểm.</dd>
+      <dt>Hướng chính</dt><dd>Mạnh sớm, Thẻ và thành phố, Xâm lấn dùng chung tài nguyên. Hướng mạnh nhất tính đủ điểm, hai hướng còn lại tính một nửa.</dd>
+    </dl>
+
+    <h3>Hệ số chấm điểm</h3>
+    <dl>
+      <dt>Ô 6/8 hấp dẫn robber gấp</dt><dd>Mỗi chấm trên ô 6/8 hút robber gấp bao nhiêu lần chấm ở ô khác.</dd>
+      <dt>Mức phạt vì bị cướp</dt><dd>Kéo về 0 để bỏ qua robber, kéo lên để né ô 6/8.</dd>
+      <dt>Trọng tâm chiến lược</dt><dd>Kéo sang trái để ưu tiên mở rộng sớm (gỗ, gạch), sang phải để ưu tiên thành phố và thẻ (lúa, đá).</dd>
+      <dt>Vai trò từng tài nguyên</dt><dd>Độ quan trọng của mỗi loại ở từng giai đoạn. Trọng tâm chiến lược quyết định trộn hai cột theo tỉ lệ nào.</dd>
+      <dt>Hệ số từng combo</dt><dd>Tăng hoặc giảm riêng một combo. Muốn chỉnh cả năm cùng lúc thì dùng “Combo tài nguyên” trong “Hệ số khác”.</dd>
+      <dt>Độ hiếm trên bàn</dt><dd>Loại có ít chấm trên map này được cộng giá trị. Để 0 thì chỉ xét vai trò.</dd>
+      <dt>Hệ số khác</dt><dd>Tăng giảm từng thành phần điểm ở trên. ×0 là tắt hẳn.</dd>
+    </dl>
+  </div>
+</dialog>
+
+<dialog id="dlg" aria-labelledby="h-cfg">
+  <h2 id="h-cfg">Config map</h2>
+  <p>Dán JSON của bạn vào đây rồi bấm Áp dụng, hoặc mở file. Nội dung bên dưới là map đang xem.</p>
+  <textarea id="json" spellcheck="false" aria-label="Config JSON"></textarea>
+  <p class="msg" id="msg" role="status"></p>
+  <div class="row">
+    <button class="btn primary" id="apply">Áp dụng</button>
+    <button class="btn" id="open">Mở file .json</button><input type="file" id="file" accept=".json,application/json" hidden>
+    <button class="btn" id="save">Tải file</button>
+    <button class="btn" id="copy">Chép JSON</button>
+    <button class="btn" id="link">Chép link</button>
+    <button class="btn" id="close" style="margin-left:auto">Đóng</button>
+  </div>
+  <details><summary>Cách viết config</summary>
+    <p class="hint"><code>rows</code>: 5 hàng 3-4-5-4-3 ô, đọc từ trái sang phải. Mỗi ô là <code>"ore:10"</code>, <code>"đá 10"</code> hoặc <code>"desert"</code>. Tên nhận cả tiếng Anh lẫn tiếng Việt.</p>
+    <p class="hint"><code>ports</code>: 9 cảng theo chiều kim đồng hồ từ góc trên bên trái, giá trị <code>"3:1"</code> hoặc tên tài nguyên. Muốn đặt cảng chỗ khác thì dùng <code>{"type":"ore","edge":[7,11]}</code> với hai số đỉnh.</p>
+    <p class="hint"><code>players</code>, <code>me</code>, <code>placements</code> không bắt buộc. Quân đặt theo thứ tự rắn: <code>{"player":1,"settlement":23,"road":[23,24]}</code>. Bật “Số đỉnh” dưới bàn cờ để xem số.</p>
+  </details>
+</dialog>
+
+<script id="engine">
+/* ============================================================
+ * ENGINE: hình học bàn cờ, sinh map, luật đặt quân, chấm điểm.
+ * Không đụng tới DOM nên có thể chạy độc lập trong Node để kiểm thử.
+ * ============================================================ */
+const Engine = (() => {
+  const RES = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
+  const RES_VI = { wood: 'Gỗ', brick: 'Gạch', sheep: 'Cừu', wheat: 'Lúa', ore: 'Đá', desert: 'Sa mạc' };
+  const ALIAS = {
+    wood: 'wood', lumber: 'wood', forest: 'wood', go: 'wood', 'gỗ': 'wood', w: 'wood',
+    brick: 'brick', clay: 'brick', hills: 'brick', gach: 'brick', 'gạch': 'brick', b: 'brick',
+    sheep: 'sheep', wool: 'sheep', pasture: 'sheep', cuu: 'sheep', 'cừu': 'sheep', s: 'sheep',
+    wheat: 'wheat', grain: 'wheat', fields: 'wheat', lua: 'wheat', 'lúa': 'wheat', h: 'wheat',
+    ore: 'ore', stone: 'ore', mountains: 'ore', da: 'ore', 'đá': 'ore', quang: 'ore', 'quặng': 'ore', o: 'ore',
+    desert: 'desert', 'sa mạc': 'desert', 'sa mac': 'desert', samac: 'desert', d: 'desert',
+  };
+  const PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
+  const pipsOf = n => PIPS[n] || 0;
+  const isRed = n => n === 6 || n === 8;
+
+  /* Số lượng quân theo hộp cơ bản 3-4 người */
+  const TERRAIN_COUNT = { wood: 4, sheep: 4, wheat: 4, brick: 3, ore: 3, desert: 1 };
+  /* Thứ tự chữ cái A..R in ở mặt sau token (Almanac, Illustration Q) */
+  const TOKENS_AR = [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11];
+  const PORT_TYPES = ['3:1', 'wheat', 'ore', '3:1', 'sheep', '3:1', '3:1', 'brick', 'wood'];
+
+  /* ---------- Hình học ---------- */
+  const ROWS = [3, 4, 5, 4, 3];
+  const SIZE = 60;
+  const G = (() => {
+    const hexes = [], verts = [], edges = [], vKey = new Map(), eKey = new Map(), hKey = new Map();
+    ROWS.forEach((n, row) => {
+      const r = row - 2, q0 = Math.max(-2, -2 - r);
+      for (let i = 0; i < n; i++) {
+        const q = q0 + i;
+        const h = { id: hexes.length, row, col: i, q, r, x: SIZE * Math.sqrt(3) * (q + r / 2), y: SIZE * 1.5 * r, v: [], e: [], nb: [] };
+        hKey.set(q + ',' + r, h.id);
+        hexes.push(h);
+      }
+    });
+    /* góc 0 = đỉnh trên, đi theo chiều kim đồng hồ */
+    const raw = [];
+    hexes.forEach(h => {
+      for (let i = 0; i < 6; i++) {
+        const a = (-90 + 60 * i) * Math.PI / 180;
+        const x = h.x + SIZE * Math.cos(a), y = h.y + SIZE * Math.sin(a);
+        const k = Math.round(x) + ',' + Math.round(y);
+        if (!vKey.has(k)) { vKey.set(k, raw.length); raw.push({ x, y, k }); }
+      }
+    });
+    raw.sort((a, b) => Math.abs(a.y - b.y) > 1 ? a.y - b.y : a.x - b.x);
+    raw.forEach((p, i) => { vKey.set(p.k, i); verts.push({ id: i, x: p.x, y: p.y, hex: [], nb: [], e: [] }); });
+    hexes.forEach(h => {
+      for (let i = 0; i < 6; i++) {
+        const a = (-90 + 60 * i) * Math.PI / 180;
+        const k = Math.round(h.x + SIZE * Math.cos(a)) + ',' + Math.round(h.y + SIZE * Math.sin(a));
+        const v = vKey.get(k);
+        h.v.push(v); verts[v].hex.push(h.id);
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = h.v[i], b = h.v[(i + 1) % 6], k = Math.min(a, b) + '-' + Math.max(a, b);
+        if (!eKey.has(k)) {
+          eKey.set(k, edges.length);
+          edges.push({ id: edges.length, a: Math.min(a, b), b: Math.max(a, b), hex: [] });
+        }
+        const e = eKey.get(k);
+        h.e.push(e); edges[e].hex.push(h.id);
+      }
+      [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]].forEach(([dq, dr]) => {
+        const n = hKey.get((h.q + dq) + ',' + (h.r + dr));
+        if (n !== undefined) h.nb.push(n);
+      });
+    });
+    edges.forEach(e => {
+      verts[e.a].nb.push(e.b); verts[e.b].nb.push(e.a);
+      verts[e.a].e.push(e.id); verts[e.b].e.push(e.id);
+      e.x = (verts[e.a].x + verts[e.b].x) / 2; e.y = (verts[e.a].y + verts[e.b].y) / 2;
+    });
+    /* 9 vị trí cảng in trên khung biển, theo chiều kim đồng hồ từ góc trên trái: [hex, cạnh] */
+    const portEdges = [[0, 5], [1, 0], [6, 0], [11, 1], [15, 2], [17, 2], [16, 3], [12, 4], [3, 4]].map(([h, i]) => hexes[h].e[i]);
+    /* đường xoắn ốc ngược chiều kim đồng hồ, có thể bắt đầu ở 1 trong 6 góc đảo */
+    const ringCCW = R => {
+      const dirs = [[-1, 1], [0, 1], [1, 0], [1, -1], [0, -1], [-1, 0]]; // từ góc trên trái đi xuống
+      let q = 0, r = -R; const out = [];
+      dirs.forEach(([dq, dr]) => { for (let s = 0; s < R; s++) { out.push(hKey.get(q + ',' + r)); q += dq; r += dr; } });
+      return out;
+    };
+    const outer = ringCCW(2), inner = ringCCW(1), center = hKey.get('0,0');
+    const spiral = c => [...outer.slice(c * 2), ...outer.slice(0, c * 2), ...inner.slice(c), ...inner.slice(0, c), center];
+    const edgeBetween = (a, b) => { const e = eKey.get(Math.min(a, b) + '-' + Math.max(a, b)); return e === undefined ? -1 : e; };
+    return { hexes, verts, edges, portEdges, spiral, edgeBetween };
+  })();
+
+  /* ---------- RNG có seed ---------- */
+  function rng(seed) {
+    let h = 1779033703 ^ String(seed).length;
+    for (const ch of String(seed)) { h = Math.imul(h ^ ch.codePointAt(0), 3432918353); h = (h << 13) | (h >>> 19); }
+    let a = h >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(arr, rand) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  /* ---------- Kiểm tra map ---------- */
+  function clusters(tiles) {
+    const seen = new Set(), out = [];
+    G.hexes.forEach(h => {
+      if (seen.has(h.id) || tiles[h.id].res === 'desert') return;
+      const stack = [h.id], group = []; seen.add(h.id);
+      while (stack.length) {
+        const c = stack.pop(); group.push(c);
+        G.hexes[c].nb.forEach(n => { if (!seen.has(n) && tiles[n].res === tiles[h.id].res) { seen.add(n); stack.push(n); } });
+      }
+      out.push({ res: tiles[h.id].res, hexes: group });
+    });
+    return out;
+  }
+  function adjacentPairs(tiles, test) {
+    const out = [];
+    G.hexes.forEach(h => h.nb.forEach(n => { if (n > h.id && test(tiles[h.id].num, tiles[n].num)) out.push([h.id, n]); }));
+    return out;
+  }
+  function checkBoard(board) {
+    const errors = [], notes = [];
+    const cnt = {}, nums = {};
+    board.tiles.forEach(t => { cnt[t.res] = (cnt[t.res] || 0) + 1; if (t.num) nums[t.num] = (nums[t.num] || 0) + 1; });
+    const diffRes = Object.keys(TERRAIN_COUNT).filter(r => (cnt[r] || 0) !== TERRAIN_COUNT[r])
+      .map(r => `${RES_VI[r]} ${cnt[r] || 0}/${TERRAIN_COUNT[r]}`);
+    if (diffRes.length) errors.push('Số ô đất lệch hộp cơ bản: ' + diffRes.join(', '));
+    const want = {}; TOKENS_AR.forEach(n => { want[n] = (want[n] || 0) + 1; });
+    const diffNum = Object.keys(want).filter(n => (nums[n] || 0) !== want[n]).map(n => `số ${n} ${nums[n] || 0}/${want[n]}`);
+    if (diffNum.length) errors.push('Token số lệch hộp cơ bản: ' + diffNum.join(', '));
+    const red = adjacentPairs(board.tiles, (a, b) => isRed(a) && isRed(b));
+    if (red.length) errors.push(`${red.length} cặp ô 6/8 nằm kề nhau`);
+    const pc = {}; board.ports.forEach(p => { pc[p.type] = (pc[p.type] || 0) + 1; });
+    const wantP = {}; PORT_TYPES.forEach(p => { wantP[p] = (wantP[p] || 0) + 1; });
+    if (Object.keys(wantP).some(p => (pc[p] || 0) !== wantP[p])) errors.push('Bộ cảng khác chuẩn (4 cảng 3:1 và mỗi tài nguyên 1 cảng 2:1)');
+    const big = clusters(board.tiles).filter(c => c.hexes.length >= 3);
+    if (big.length) notes.push('Cụm lớn: ' + big.map(c => `${c.hexes.length} ô ${RES_VI[c.res]}`).join(', '));
+    const same = adjacentPairs(board.tiles, (a, b) => a && a === b);
+    if (same.length) notes.push(`${same.length} cặp ô cùng số nằm kề nhau`);
+    return { errors, notes, redPairs: red };
+  }
+
+  /* ---------- Sinh map ---------- */
+  function generate(opts = {}) {
+    const o = Object.assign({ seed: 'catan', numbers: 'spiral', ports: 'random', noCluster: true, noSameNumber: false, noLowPair: false }, opts);
+    const rand = rng(o.seed);
+    const terrainBag = Object.entries(TERRAIN_COUNT).flatMap(([r, n]) => Array(n).fill(r));
+    const okTerrain = t => !o.noCluster || clusters(t).every(c => c.hexes.length <= 2);
+    const okNumbers = t => !adjacentPairs(t, (a, b) => isRed(a) && isRed(b)).length
+      && (!o.noSameNumber || !adjacentPairs(t, (a, b) => a && a === b).length)
+      && (!o.noLowPair || !adjacentPairs(t, (a, b) => (a === 2 && b === 12) || (a === 12 && b === 2)).length);
+    let tiles = null, tries = 0;
+    while (tries < 20000) {
+      tries++;
+      const bag = shuffle(terrainBag, rand);
+      const t = bag.map(res => ({ res, num: 0 }));
+      if (!okTerrain(t)) continue;
+      if (o.numbers === 'spiral') {
+        let k = 0;
+        G.spiral(Math.floor(rand() * 6)).forEach(h => { if (t[h].res !== 'desert') t[h].num = TOKENS_AR[k++]; });
+        if (!okNumbers(t)) continue;
+      } else {
+        let done = false;
+        for (let i = 0; i < 400 && !done; i++) {
+          const nums = shuffle(TOKENS_AR, rand); let k = 0;
+          t.forEach(x => { x.num = x.res === 'desert' ? 0 : nums[k++]; });
+          done = okNumbers(t);
+        }
+        if (!done) continue;
+      }
+      tiles = t; break;
+    }
+    if (!tiles) return null;
+    const types = o.ports === 'random' ? shuffle(PORT_TYPES, rand) : PORT_TYPES;
+    return { tiles, ports: types.map((type, i) => ({ type, edge: G.portEdges[i] })) };
+  }
+
+  /* Map khởi đầu cho người mới (Almanac, Illustration R) */
+  function beginnerBoard() {
+    const rows = [['ore:10', 'sheep:2', 'wood:9'], ['wheat:12', 'brick:6', 'sheep:4', 'brick:10'],
+      ['wheat:9', 'wood:11', 'desert', 'wood:3', 'ore:8'], ['wood:8', 'ore:3', 'wheat:4', 'sheep:5'], ['brick:5', 'wheat:6', 'sheep:11']];
+    return parseConfig({ rows }).board;
+  }
+
+  /* ---------- Config JSON ---------- */
+  function parseTile(raw, where) {
+    let res, num;
+    if (Array.isArray(raw)) [res, num] = raw;
+    else if (raw && typeof raw === 'object') { res = raw.res ?? raw.resource ?? raw.type; num = raw.num ?? raw.number; }
+    else if (typeof raw === 'string') {
+      const m = raw.trim().toLowerCase().match(/^([^\d:]+?)\s*[: ]?\s*(\d+)?$/);
+      if (m) { res = m[1]; num = m[2]; }
+    }
+    const key = ALIAS[String(res ?? '').trim().toLowerCase()];
+    if (!key) throw new Error(`${where}: không hiểu tài nguyên "${typeof raw === 'object' ? JSON.stringify(raw) : raw}"`);
+    if (key === 'desert') return { res: 'desert', num: 0 };
+    num = Number(num);
+    if (!PIPS[num]) throw new Error(`${where}: ${RES_VI[key]} cần số từ 2 đến 12, khác 7`);
+    return { res: key, num };
+  }
+  function parsePort(raw, i) {
+    const type = String((raw && typeof raw === 'object' ? raw.type : raw) ?? '').trim().toLowerCase();
+    const t = ['3:1', 'any', '3', 'generic'].includes(type) ? '3:1' : ALIAS[type.replace(/^2:1\s*/, '')];
+    if (!t || t === 'desert') throw new Error(`Cảng ${i + 1}: không hiểu loại "${type}"`);
+    let edge = G.portEdges[i];
+    if (raw && typeof raw === 'object' && raw.edge) {
+      edge = Array.isArray(raw.edge) ? G.edgeBetween(raw.edge[0] - 1, raw.edge[1] - 1) : -1;
+      if (edge < 0 || G.edges[edge].hex.length !== 1) throw new Error(`Cảng ${i + 1}: "edge" phải là 2 đỉnh kề nhau ở bờ biển`);
+    }
+    if (edge === undefined) throw new Error('Tối đa 9 cảng khi không khai báo "edge"');
+    return { type: t, edge };
+  }
+  function parseConfig(input) {
+    let c = input;
+    if (typeof c === 'string') {
+      try { c = JSON.parse(c); } catch (e) { throw new Error('JSON không hợp lệ: ' + e.message); }
+    }
+    if (!c || typeof c !== 'object') throw new Error('Config phải là một object JSON');
+    let flat = c.tiles;
+    if (c.rows) {
+      if (!Array.isArray(c.rows) || c.rows.length !== 5) throw new Error('"rows" cần đúng 5 hàng: 3, 4, 5, 4, 3 ô');
+      c.rows.forEach((r, i) => { if (!Array.isArray(r) || r.length !== ROWS[i]) throw new Error(`Hàng ${i + 1} cần ${ROWS[i]} ô, đang có ${Array.isArray(r) ? r.length : 0}`); });
+      flat = c.rows.flat();
+    }
+    if (!Array.isArray(flat) || flat.length !== 19) throw new Error('Cần "rows" (5 hàng) hoặc "tiles" (19 ô, đọc từ trái sang phải, trên xuống dưới)');
+    const tiles = flat.map((t, i) => parseTile(t, `Ô ${i + 1}`));
+    const ports = (c.ports || PORT_TYPES).map(parsePort);
+    const players = c.players === undefined ? 4 : Number(c.players);
+    if (![2, 3, 4].includes(players)) throw new Error('"players" phải là 2, 3 hoặc 4');
+    const board = { tiles, ports };
+    const placements = [];
+    (c.placements || []).forEach((p, i) => {
+      const order = draftOrder(players), v = Number(p.settlement) - 1, where = `Lượt đặt ${i + 1}`;
+      if (i >= order.length) throw new Error(`Chỉ có ${order.length} lượt đặt cho ${players} người`);
+      if (p.player !== undefined && Number(p.player) - 1 !== order[i]) throw new Error(`${where}: theo thứ tự rắn phải là người chơi ${order[i] + 1}`);
+      if (!G.verts[v]) throw new Error(`${where}: đỉnh phải từ 1 đến ${G.verts.length}`);
+      if (!isLegal(v, placements)) throw new Error(`${where}: đỉnh ${v + 1} vi phạm luật khoảng cách`);
+      let e = -1;
+      if (p.road) { e = G.edgeBetween(Number(p.road[0]) - 1, Number(p.road[1]) - 1); if (!G.verts[v].e.includes(e)) throw new Error(`${where}: đường phải nối với nhà vừa đặt`); }
+      if (e < 0) e = G.verts[v].e[0];
+      placements.push({ p: order[i], v, e });
+    });
+    return { board, players, placements, me: Number.isInteger(c.me) && c.me >= 1 && c.me <= players ? c.me - 1 : 0, name: c.name };
+  }
+  function toConfig(board, players, placements, me) {
+    const s = board.tiles.map(t => t.res === 'desert' ? 'desert' : `${t.res}:${t.num}`);
+    let k = 0;
+    const std = board.ports.length === 9 && board.ports.every((p, i) => p.edge === G.portEdges[i]);
+    return {
+      rows: ROWS.map(n => s.slice(k, k += n)),
+      ports: board.ports.map(p => std ? p.type : { type: p.type, edge: [G.edges[p.edge].a + 1, G.edges[p.edge].b + 1] }),
+      players, me: me + 1,
+      placements: placements.map(x => ({ player: x.p + 1, settlement: x.v + 1, road: [G.edges[x.e].a + 1, G.edges[x.e].b + 1] })),
+    };
+  }
+
+  /* ---------- Luật đặt quân ---------- */
+  function draftOrder(n) { const a = [...Array(n).keys()]; return [...a, ...a.slice().reverse()]; }
+  function isLegal(v, placements) { return !placements.some(x => x.v === v || G.verts[v].nb.includes(x.v)); }
+  function legalVerts(placements) { return G.verts.filter(v => isLegal(v.id, placements)).map(v => v.id); }
+
+  /* ---------- Chấm điểm ----------
+   * Đơn vị: 1 điểm ≈ 1 lá bài kỳ vọng trong 36 lượt đổ xúc xắc (1 chấm trên token).
+   * Điểm của một đỉnh = giá trị bộ quân SAU khi đặt − giá trị TRƯỚC khi đặt,
+   * nên ở lượt 2 mọi thành phần tự động tính theo tài nguyên, cảng đang có. */
+  const DEFAULTS = {
+    prod: 1, robber: 1, hot: 2.5, div: 1, dup: 1, combo: 1, port: 1, expand: 1, mono: 1, market: 1, deny: 1, start: 1,
+    scarcity: 0.5,
+    /* 0 = chỉ tính đầu game (mở rộng), 1 = chỉ tính giữa và cuối game (thành phố, thẻ) */
+    phase: 0.5,
+    /* Vai trò từng tài nguyên, trung bình mỗi giai đoạn = 1. Dựa trên chi phí xây dựng và mô phỏng
+     * tự chơi (tặng 4 lá mỗi loại ở từng giai đoạn rồi đo tỉ lệ thắng). Gỗ và gạch luôn đi cặp nên bằng nhau. */
+    early: { wood: 1.1, brick: 1.1, sheep: 0.6, wheat: 1.2, ore: 1.0 },
+    late: { wood: 0.8, brick: 0.8, sheep: 0.75, wheat: 1.3, ore: 1.35 },
+    /* hệ số riêng của từng combo, xem COMBOS */
+    combos: { full: 1, early: 1, dev: 1, rush: 1, port: 1 },
+  };
+  const mergeWeights = w => { const o = w || {}; return { ...DEFAULTS, ...o, early: { ...DEFAULTS.early, ...o.early }, late: { ...DEFAULTS.late, ...o.late }, combos: { ...DEFAULTS.combos, ...o.combos } }; };
+  const COMPONENTS = [
+    ['prod', 'Sản lượng'], ['robber', 'Rủi ro bị cướp'], ['div', 'Đủ loại tài nguyên'], ['dup', 'Trùng số'],
+    ['combo', 'Combo tài nguyên'], ['port', 'Cảng biển'], ['expand', 'Đường mở rộng'], ['mono', 'Độc quyền'],
+    ['market', 'Thị trường đối thủ'], ['deny', 'Chặn đối thủ'], ['start', 'Bài khởi đầu'],
+  ];
+  /* giá trị tối đa khi có đủ nguồn một loại tài nguyên (đường cong bão hoà), nhân với vai trò của loại đó */
+  const NEED = 1.8;
+  const zero = () => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 });
+
+  function makeCtx(board, n, placements, weights) {
+    const W = mergeWeights(weights);
+    const pip = board.tiles.map(t => t.res === 'desert' ? 0 : pipsOf(t.num));
+    const boardPips = zero();
+    board.tiles.forEach((t, i) => { if (t.res !== 'desert') boardPips[t.res] += pip[i]; });
+    const mean = RES.reduce((s, r) => s + boardPips[r], 0) / 5;
+    const scar = {}, value = {}, role = {};
+    RES.forEach(r => {
+      scar[r] = boardPips[r] ? Math.min(1.4, Math.max(0.75, Math.pow(mean / boardPips[r], W.scarcity))) : 1;
+      role[r] = W.early[r] * (1 - W.phase) + W.late[r] * W.phase;
+      value[r] = role[r] * scar[r];
+    });
+    const portAt = {};
+    board.ports.forEach(p => { const e = G.edges[p.edge]; portAt[e.a] = p.type; portAt[e.b] = p.type; });
+    const ctx = { board, n, placements, W, pip, boardPips, scar, role, value, portAt, order: draftOrder(n) };
+    ctx.turn = placements.length;
+    ctx.sets = Array.from({ length: n }, (_, p) => placements.filter(x => x.p === p).map(x => x.v));
+    ctx.prods = ctx.sets.map(S => prodOf(ctx, S));
+    /* số nhà mỗi người trên từng ô */
+    ctx.on = board.tiles.map(() => Array(n).fill(0));
+    placements.forEach(x => G.verts[x.v].hex.forEach(h => { ctx.on[h][x.p]++; }));
+    return ctx;
+  }
+  function prodOf(ctx, S) {
+    const out = zero();
+    S.forEach(v => G.verts[v].hex.forEach(h => { const t = ctx.board.tiles[h]; if (t.res !== 'desert') out[t.res] += ctx.pip[h]; }));
+    return out;
+  }
+  const sum = o => RES.reduce((s, r) => s + o[r], 0);
+  const portsOf = (ctx, S) => [...new Set(S.map(v => ctx.portAt[v]).filter(Boolean))];
+
+  /* Tỉ lệ thời gian robber đứng ở từng ô, sau khi người chơi p thêm nhà ở v.
+   * Mỗi người chơi di chuyển robber với xác suất như nhau và không bao giờ chặn ô của chính mình.
+   * Sức hút của một ô = chấm × (hệ số 6/8) × số nhà trên ô; ô chưa có nhà tính nửa sức hút.
+   * Tổng mọi ô = 100%. Ô có nhiều đối thủ cùng đứng thì ít người muốn chặn hơn. */
+  function robberRates(ctx, p, v) {
+    const { n, W, pip, board } = ctx;
+    const extra = v === undefined || v === null ? [] : G.verts[v].hex;
+    const has = (h, q) => ctx.on[h][q] + (q === p && extra.includes(h) ? 1 : 0);
+    const pull = board.tiles.map((t, h) => {
+      if (!pip[h]) return 0;
+      let count = 0; for (let q = 0; q < n; q++) count += has(h, q);
+      return pip[h] * (isRed(t.num) ? W.hot : 1) * (0.5 + 0.5 * count);
+    });
+    const rate = pull.map(() => 0);
+    for (let m = 0; m < n; m++) {
+      const tot = pull.reduce((a, w, h) => a + (has(h, m) ? 0 : w), 0);
+      if (tot) pull.forEach((w, h) => { if (!has(h, m)) rate[h] += w / tot / n; });
+    }
+    return rate;
+  }
+
+  const divScore = (ctx, P) => RES.reduce((s, r) => s + NEED * ctx.role[r] * (1 - Math.exp(-P[r] / 2.5)), 0);
+  /* ---------- Combo tài nguyên ----------
+   * Mỗi combo có tỉ lệ lý tưởng (mix, theo chi phí xây dựng) và mức cân bằng tối thiểu (need).
+   *   lượng dùng được = tổng chấm của combo × mức cân bằng; loại thiếu nhất kìm cả combo lại
+   *   điểm = amp × lượng dùng được × min(1, cân bằng / need)
+   * Ba hướng chơi (early, dev, rush) dùng chung tài nguyên: hướng mạnh nhất tính đủ, hướng còn lại tính một nửa.
+   * amp, need, SLACK chọn theo các ván tự chơi: bộ tài nguyên nào dự báo người thắng tốt hơn. */
+  const COMBOS = [
+    { k: 'full', label: 'Đủ bộ', use: 'có cả 5 loại', mix: { wood: 3, brick: 3, sheep: 2, wheat: 4, ore: 4 }, amp: 0.12, need: 0.7, min: 16 },
+    { k: 'early', label: 'Mạnh sớm', use: 'xây đường và nhà', mix: { wood: 2, brick: 2, sheep: 1, wheat: 1 }, amp: 0.27, need: 0.6, min: 10 },
+    { k: 'dev', label: 'Thẻ và thành phố', use: 'tự phát triển', mix: { sheep: 1, wheat: 3, ore: 3 }, amp: 0.5, need: 0.6, min: 10 },
+    { k: 'rush', label: 'Xâm lấn', use: 'nhiều Gỗ, Gạch để tranh chỗ', mix: { wood: 1, brick: 1 }, amp: 0.3, need: 0.7, min: 8 },
+    { k: 'port', label: 'Cảng', use: 'dư nhiều và đúng cảng', amp: 4, need: 0.7 },
+  ];
+  COMBOS.forEach(c => { if (!c.mix) return; const t = Object.values(c.mix).reduce((a, b) => a + b, 0); c.f = RES.filter(r => c.mix[r]).map(r => [r, c.mix[r] / t]); });
+  const DIRS = ['early', 'dev', 'rush'], SHARED = 0.5;
+  /* phần thiếu nhỏ vẫn bù được bằng đổi bài: tương đương chừng này chấm rải đúng tỉ lệ */
+  const SLACK = 5;
+  function balance(P, f) {
+    let t = 0, s = 0; f.forEach(([r, w]) => { t += P[r]; s += w / (P[r] / w + SLACK); });
+    return { amt: t, bal: t ? Math.max(0, 1 / s - SLACK) / t : 0 };
+  }
+  /* Mức cân bằng đủ 5 loại sau khi đem phần dư đi đổi qua cảng đang có */
+  function tradedBalance(P, ports) {
+    const f = COMBOS[0].f, t = sum(P); if (!t) return 0;
+    const rate = r => ports.includes(r) ? 2 : ports.includes('3:1') ? 3 : 4;
+    let lo = 0, hi = t;
+    for (let i = 0; i < 16; i++) {
+      const l = (lo + hi) / 2; let d = 0;
+      f.forEach(([r, w]) => { const g = P[r] - l * w; d += g < 0 ? -g : -g / rate(r); });
+      if (d <= 0) lo = l; else hi = l;
+    }
+    return lo / t;
+  }
+  const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+  /* guess = số chấm giả định mỗi loại mà nhà thứ 2 sẽ mang về (chỉ dùng ở lượt 1) */
+  function comboInfo(ctx, P0, S, guess = 0) {
+    const W = ctx.W, P = zero(), by = {}; RES.forEach(r => { P[r] = P0[r] + guess; });
+    const tilt = { full: 1, early: 1.4 - 0.8 * W.phase, rush: 1.4 - 0.8 * W.phase, dev: 0.6 + 0.8 * W.phase, port: 1 };
+    COMBOS.forEach(c => {
+      if (!c.f) return;
+      const { amt, bal } = balance(P, c.f), miss = c.f.filter(([r]) => !P[r]).map(([r]) => r);
+      by[c.k] = { amt, bal, miss, ok: !miss.length && bal >= c.need && amt >= c.min, pts: W.combos[c.k] * tilt[c.k] * c.amp * amt * bal * Math.min(1, bal / c.need) };
+    });
+    const main = DIRS.reduce((a, b) => by[b].pts > by[a].pts ? b : a);
+    DIRS.forEach(k => { if (k !== main) by[k].pts *= SHARED; });
+    const ports = portsOf(ctx, S), pc = COMBOS[4];
+    by.port = { amt: 0, bal: 0, miss: [], ok: false, pts: 0, type: null };
+    if (ports.length) {
+      const two = ports.filter(t => t !== '3:1').sort((a, b) => P[b] - P[a])[0], bal = tradedBalance(P, ports);
+      const a = two ? ramp(P[two], 4, 10) : 0, b = ports.includes('3:1') ? 0.25 * ramp(sum(P), 16, 24) : 0, k = Math.min(1, bal / pc.need);
+      const type = a >= b && two ? two : '3:1';
+      by.port = { amt: type === '3:1' ? sum(P) : P[type], bal, miss: [], type, ok: bal >= pc.need && Math.max(a, b * 4) >= 0.3, pts: W.combos.port * pc.amp * Math.max(a, b) * k };
+    }
+    return { by, main, score: COMBOS.reduce((t, c) => t + by[c.k].pts, 0) };
+  }
+  const comboScore = (ctx, P, S, guess) => comboInfo(ctx, P, S, guess).score;
+  /* lượt 1: giả định nhà thứ 2 sẽ mang về trung bình chừng này chấm mỗi loại */
+  const GUESS = 2;
+  /* Có cả gỗ lẫn gạch thì tự xây được đường sớm: 0 = không có cặp, tiến dần tới 1 */
+  const tempo = P => 1 - Math.exp(-Math.min(P.wood, P.brick) / 2.5);
+  function dupScore(ctx, S) {
+    const seen = {}; let bad = 0; const nums = [];
+    S.forEach(v => G.verts[v].hex.forEach(h => {
+      const t = ctx.board.tiles[h]; if (t.res === 'desert') return;
+      if (seen[t.num]) { bad += ctx.pip[h]; if (!nums.includes(t.num)) nums.push(t.num); }
+      seen[t.num] = 1;
+    }));
+    return { score: -0.3 * bad, nums };
+  }
+  /* Cảng: phần lợi so với đổi ngân hàng 4:1, tính trên sản lượng hiện có */
+  function portScore(ctx, S, P, phantom) {
+    const ports = portsOf(ctx, S); if (!ports.length) return 0;
+    const any = ports.includes('3:1') ? 1 / 3 : 1 / 4;
+    return RES.reduce((s, r) => s + (P[r] + phantom) * ((ports.includes(r) ? 1 / 2 : any) - 1 / 4), 0);
+  }
+  /* Phần nguồn cung mà đối thủ đang có hoặc còn có thể chiếm */
+  function monoInfo(ctx, p, S, P, placementsAfter) {
+    const { n, order } = ctx, left = order.slice(placementsAfter.length).filter(q => q !== p).length;
+    const lam = left / Math.max(1, 2 * (n - 1));
+    const out = {}; let score = 0;
+    RES.forEach(r => {
+      let rival = 0, lacking = 0;
+      for (let q = 0; q < n; q++) if (q !== p) { rival += ctx.prods[q][r]; if (ctx.prods[q][r] < 2) lacking++; }
+      if (lam) G.hexes.forEach(h => {
+        if (ctx.board.tiles[h.id].res !== r) return;
+        const open = h.v.filter(v => isLegal(v, placementsAfter)).length;
+        rival += lam * ctx.pip[h.id] * Math.min(1, open / 2);
+      });
+      const share = P[r] ? P[r] / (P[r] + rival) : 0;
+      const s = 0.6 * Math.max(0, share - 1 / n) * P[r] * ctx.scar[r] * (0.6 + 0.4 * lacking / Math.max(1, n - 1));
+      out[r] = { share, lacking, score: s }; score += s;
+    });
+    return { score, by: out };
+  }
+  /* Đối thủ sản xuất ít loại nào thì loại đó đổi được giá, dư loại nào thì mất giá */
+  function marketAdj(ctx, p) {
+    const opp = zero(); let homes = 0;
+    ctx.prods.forEach((P, q) => { if (q !== p) { RES.forEach(r => { opp[r] += P[r]; }); homes += ctx.sets[q].length; } });
+    const tot = sum(opp), adj = zero();
+    if (tot) RES.forEach(r => { adj[r] = 0.2 * Math.min(1, homes / ctx.n) * Math.max(-1, Math.min(1, 1 - opp[r] / (tot / 5))); });
+    return adj;
+  }
+
+  /* Điểm nhanh (không nhìn đường mở rộng / chặn đối thủ): dùng để ước lượng nước đi của đối thủ */
+  function quick(ctx, p, v) {
+    const { W } = ctx, S = ctx.sets[p], S2 = [...S, v], P = ctx.prods[p], P2 = zero();
+    RES.forEach(r => { P2[r] = P[r]; });
+    let prod = 0, rob = 0;
+    G.verts[v].hex.forEach(h => {
+      const t = ctx.board.tiles[h]; if (t.res === 'desert') return;
+      P2[t.res] += ctx.pip[h]; prod += ctx.pip[h] * ctx.value[t.res];
+      rob += ctx.pip[h] * ctx.value[t.res] * (isRed(t.num) ? 0.075 * W.hot : 0.065);
+    });
+    const ph = S.length ? 0 : 2;
+    return W.prod * prod - W.robber * rob + W.div * (divScore(ctx, P2) - divScore(ctx, P)) + W.combo * (comboScore(ctx, P2, S2, S.length ? 0 : GUESS) - comboScore(ctx, P, S, S.length ? 0 : GUESS))
+      + W.port * (portScore(ctx, S2, P2, ph) - portScore(ctx, S, P, 0)) + W.dup * (dupScore(ctx, S2).score - dupScore(ctx, S).score);
+  }
+
+  /* Tìm chỗ xây tiếp trong 2-3 đoạn đường */
+  function expansion(ctx, p, v, after, speed) {
+    const blockedV = new Set(after.filter(x => x.p !== p).map(x => x.v));
+    const blockedE = new Set(ctx.placements.map(x => x.e));
+    const left = ctx.order.length - after.length;
+    const risk = 1 - 0.4 * left / ctx.order.length;
+    const best = new Map();
+    G.verts[v].e.forEach(e0 => {
+      if (blockedE.has(e0)) return;
+      const first = G.edges[e0].a === v ? G.edges[e0].b : G.edges[e0].a;
+      let front = [first]; const seen = new Set([v, first]);
+      for (let d = 1; d <= 3; d++) {
+        const next = [];
+        front.forEach(u => {
+          if (d >= 2 && isLegal(u, after)) {
+            let val = 0;
+            G.verts[u].hex.forEach(h => { const t = ctx.board.tiles[h]; if (t.res !== 'desert') val += ctx.pip[h] * ctx.value[t.res]; });
+            if (ctx.portAt[u]) val += 1.5;
+            const contested = after.some(x => x.p !== p && G.verts[x.v].nb.some(m => G.verts[m].nb.includes(u)));
+            val *= (d === 2 ? 1 : 0.55) * (contested ? 0.5 + 0.35 * speed : 1) * risk;
+            const cur = best.get(u);
+            if (!cur || cur.val < val) best.set(u, { u, val, d, e: e0, contested });
+          }
+          if (blockedV.has(u)) return;
+          G.verts[u].e.forEach(e => {
+            if (blockedE.has(e)) return;
+            const w = G.edges[e].a === u ? G.edges[e].b : G.edges[e].a;
+            if (!seen.has(w)) { seen.add(w); next.push(w); }
+          });
+        });
+        front = next;
+      }
+    });
+    const list = [...best.values()].sort((a, b) => b.val - a.val);
+    const score = (0.8 + 0.4 * speed) * (0.14 * (list[0]?.val || 0) + 0.07 * (list[1]?.val || 0) + 0.03 * (list[2]?.val || 0));
+    const byEdge = G.verts[v].e.filter(e => !blockedE.has(e)).map(e => {
+      const l = list.filter(x => x.e === e);
+      return { e, score: (l[0]?.val || 0) + 0.5 * (l[1]?.val || 0), target: l[0] || null };
+    }).sort((a, b) => b.score - a.score);
+    return { score, list, byEdge };
+  }
+
+  /* Chấm toàn bộ đỉnh hợp lệ cho người đang tới lượt */
+  function evaluate(ctx, p = ctx.order[ctx.turn], opts = {}) {
+    if (p === undefined) return [];
+    const { W, placements, order, n } = ctx, S = ctx.sets[p], P = ctx.prods[p];
+    const second = S.length >= 1, ph = second ? 0 : 2;
+    const legal = legalVerts(placements);
+    const adj = marketAdj(ctx, p), mono0 = monoInfo(ctx, p, S, P, placements);
+    const guess = second ? 0 : GUESS, combo0 = comboInfo(ctx, P, S, guess);
+    const base = { div: divScore(ctx, P), combo: combo0.score, port: portScore(ctx, S, P, 0), dup: dupScore(ctx, S) };
+    /* những đối thủ còn được đặt sau lượt này, theo thứ tự; ai tới sớm thì ảnh hưởng lớn hơn */
+    const upcoming = [...new Set(order.slice(ctx.turn + 1).filter(q => q !== p))];
+    const oppBoards = upcoming.map(q => ({ q, list: legal.map(v => ({ v, s: quick(ctx, q, v) })).sort((a, b) => b.s - a.s) }));
+    const res = legal.map(v => {
+      const S2 = [...S, v], P2 = prodOf(ctx, S2), hexes = G.verts[v].hex.filter(h => ctx.board.tiles[h].res !== 'desert');
+      const after = [...placements, { p, v, e: -1 }];
+      const rates = robberRates(ctx, p, v);
+      const raw = {}, info = {};
+      raw.prod = 0; raw.robber = 0; info.hexes = [];
+      hexes.forEach(h => {
+        const t = ctx.board.tiles[h], g = ctx.pip[h] * ctx.value[t.res];
+        raw.prod += g; raw.robber -= g * rates[h];
+        info.hexes.push({ h, res: t.res, num: t.num, pips: ctx.pip[h], rate: rates[h] });
+      });
+      raw.div = divScore(ctx, P2) - base.div;
+      info.added = RES.filter(r => P2[r] && !P[r]); info.missing = RES.filter(r => !P2[r]);
+      const d2 = dupScore(ctx, S2); raw.dup = d2.score - base.dup.score; info.dup = d2.nums;
+      info.combo = comboInfo(ctx, P2, S2, guess); info.combo0 = combo0; info.comboReal = guess ? comboInfo(ctx, P2, S2) : info.combo; raw.combo = info.combo.score - base.combo; info.tempo = tempo(P2);
+      raw.port = portScore(ctx, S2, P2, ph) - base.port; info.port = ctx.portAt[v] || null; info.ownPorts = portsOf(ctx, S);
+      const ex = expansion(ctx, p, v, after, info.tempo); raw.expand = ex.score; info.expand = ex.list.slice(0, 3); info.roads = ex.byEdge;
+      const m = monoInfo(ctx, p, S2, P2, after); raw.mono = m.score - mono0.score; info.mono = m.by;
+      raw.market = 0; hexes.forEach(h => { raw.market += ctx.pip[h] * adj[ctx.board.tiles[h].res]; }); info.adj = adj;
+      raw.deny = 0; info.deny = [];
+      let k = 1;
+      oppBoards.forEach(({ q, list }) => {
+        const next = list.find(x => x.v !== v && !G.verts[v].nb.includes(x.v));
+        const loss = Math.max(0, list[0].s - (next ? next.s : 0));
+        raw.deny += 0.35 * k * loss; if (loss > 0.05) info.deny.push({ q, loss }); k *= 0.6;
+      });
+      raw.start = 0; info.start = null;
+      if (second) {
+        const hand = hexes.map(h => ctx.board.tiles[h].res), has = r => hand.includes(r);
+        info.start = { hand, road: has('wood') && has('brick'), dev: has('ore') && has('wheat') && has('sheep') };
+        raw.start = 0.2 * hand.length + (info.start.road ? 0.6 : 0) + (info.start.dev ? 0.6 : 0);
+      }
+      const parts = {}; let total = 0;
+      COMPONENTS.forEach(([key]) => { parts[key] = W[key] * raw[key]; total += parts[key]; });
+      return { v, total, parts, info, pips: hexes.reduce((s, h) => s + ctx.pip[h], 0), P2, bestEdge: ex.byEdge[0] ? ex.byEdge[0].e : G.verts[v].e[0], second };
+    });
+    return res.sort((a, b) => b.total - a.total || a.v - b.v);
+  }
+
+  /* Chọn nước đi cho AI. noise = 0: luôn chọn số 1; noise > 0: chọn trong top 3 theo xác suất softmax */
+  function pickMove(list, noise, rand = Math.random) {
+    if (!list.length) return null;
+    if (!noise) return list[0];
+    const top = list.slice(0, 3), w = top.map(x => Math.exp((x.total - top[0].total) / noise));
+    let r = rand() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < top.length; i++) { r -= w[i]; if (r <= 0) return top[i]; }
+    return top[0];
+  }
+
+  /* ---------- Bot ở chế độ Chơi ----------
+   * Lấy `range` chỗ điểm cao nhất, xác suất chọn chỗ i = d_i / (d_1 + ... + d_range). */
+  const BOT_RANGE = { easy: 8, medium: 4, hard: 2 };
+  function pickBot(list, level, rand = Math.random) {
+    const top = list.slice(0, BOT_RANGE[level]); if (!top.length) return null;
+    const w = top.map(x => Math.max(0, x.total)), tot = w.reduce((a, b) => a + b, 0);
+    if (!tot) return top[0];
+    let r = rand() * tot;
+    for (let i = 0; i < top.length; i++) { r -= w[i]; if (r < 0) return top[i]; }
+    return top[0];
+  }
+
+  /* ---------- Điểm chung cuộc ---------- */
+  /* Số đường phải xây thêm để người p tới từng đỉnh (đường sẵn có = 0), không đi qua đường và nhà đối thủ */
+  function roadCost(placements, p, max) {
+    const owner = {}, block = new Set(), cost = new Map(); let front = [];
+    placements.forEach(x => { owner[x.e] = x.p; if (x.p !== p) block.add(x.v); else { cost.set(x.v, 0); front.push(x.v); } });
+    while (front.length) {
+      const v = front.shift(), c = cost.get(v); if (block.has(v)) continue;
+      G.verts[v].e.forEach(e => {
+        if (owner[e] !== undefined && owner[e] !== p) return;
+        const w = G.edges[e].a === v ? G.edges[e].b : G.edges[e].a, d = c + (owner[e] === p ? 0 : 1);
+        if (d > max || (cost.has(w) && cost.get(w) <= d)) return;
+        cost.set(w, d); if (d === c) front.unshift(w); else front.push(w);
+      });
+    }
+    return cost;
+  }
+  const DEV_MIN = 3, PORT_REACH = 2, PORT_NEAR = [1, 0.6, 0.4];
+  /* Phát triển, tối đa 10: mỗi loại đủ 3 chấm được 2 điểm. Phần dư trên 3 chấm bù cho loại thiếu qua cảng gần nhất;
+   * cảng càng xa, càng nhiều đối thủ cũng với tới thì bù càng ít. */
+  function devFinal(ctx, p, costs) {
+    const P = ctx.prods[p], have = RES.reduce((s, r) => s + Math.min(P[r], DEV_MIN), 0), need = 5 * DEV_MIN - have;
+    const conv = types => RES.reduce((s, r) => s + Math.max(0, P[r] - DEV_MIN) * (types.includes(r) ? 1 / 2 : types.includes('3:1') ? 1 / 3 : 0), 0);
+    const own = portsOf(ctx, ctx.sets[p]); let port = null;
+    if (own.length) port = { types: own, d: 0, rivals: 0, k: 1 };
+    else {
+      const at = (pt, q) => Math.min(...[G.edges[pt.edge].a, G.edges[pt.edge].b].map(v => isLegal(v, ctx.placements) && costs[q].has(v) ? costs[q].get(v) : 9));
+      ctx.board.ports.forEach(pt => {
+        const d = at(pt, p); if (d > PORT_REACH) return;
+        const rivals = costs.filter((_, q) => q !== p && at(pt, q) <= PORT_REACH).length;
+        const c = { types: [pt.type], d, rivals, k: PORT_NEAR[d] / (1 + 0.5 * rivals) };
+        if (!port || d < port.d || (d === port.d && conv(c.types) * c.k > conv(port.types) * port.k)) port = c;
+      });
+    }
+    const gain = port ? Math.min(need, conv(port.types) * port.k) : 0;
+    return { score: (have + gain) * 10 / (5 * DEV_MIN), port, gain, P };
+  }
+  /* Tranh chấp, tối đa 10: Gỗ và Gạch mỗi loại tối đa 4 điểm (4 chấm), +1 nếu Lúa từ 2 chấm, +1 nếu Cừu từ 2 chấm */
+  const contestFinal = P => Math.min(P.wood, 4) + Math.min(P.brick, 4) + (P.wheat >= 2 ? 1 : 0) + (P.sheep >= 2 ? 1 : 0);
+  /* Tỉ lệ mỗi người giữ được ở một chỗ cùng tranh, theo điểm tranh chấp */
+  const splitShare = (mine, all) => { const t = all.reduce((a, b) => a + b, 0); return t ? mine / t : 1 / all.length; };
+  /* houses[p] = điểm các lượt đặt nhà của người p (tính tại lúc đặt) */
+  function finalScores(ctx, houses) {
+    const ids = ctx.sets.map((_, p) => p), costs = ids.map(p => roadCost(ctx.placements, p, PORT_REACH));
+    const con = ctx.prods.map(contestFinal);
+    /* chỗ chỉ cần thêm đúng 1 đường và 1 nhà */
+    const spots = costs.map(c => [...c].filter(([v, d]) => d === 1 && isLegal(v, ctx.placements)).map(([v]) => v));
+    return ids.map(p => {
+      const opts = spots[p].map(v => {
+        const near = ids.filter(q => spots[q].includes(v)), full = Math.max(0, quick(ctx, p, v)), share = splitShare(con[p], near.map(q => con[q]));
+        return { v, full, share, rivals: near.filter(q => q !== p), score: full / 2 * share };
+      }).sort((a, b) => b.score - a.score);
+      const dev = devFinal(ctx, p, costs), bonus = opts[0] || null;
+      return { p, houses: houses[p], dev, contest: con[p], bonus, opts, total: houses[p].reduce((a, b) => a + b, 0) + dev.score + con[p] + (bonus ? bonus.score : 0) };
+    }).sort((a, b) => b.total - a.total);
+  }
+
+  return { RES, RES_VI, PIPS, pipsOf, isRed, TOKENS_AR, TERRAIN_COUNT, PORT_TYPES, ROWS, SIZE, G, DEFAULTS, COMPONENTS, COMBOS, comboInfo, mergeWeights, GUESS, rng, shuffle,
+    clusters, checkBoard, generate, beginnerBoard, parseConfig, toConfig, draftOrder, isLegal, legalVerts, makeCtx, prodOf, portsOf,
+    robberRates, monoInfo, evaluate, quick, pickMove, sum,
+    BOT_RANGE, pickBot, roadCost, contestFinal, splitShare, finalScores };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
+</script>
+<script id="app">
+/* ============================================================
+ * GIAO DIỆN
+ * ============================================================ */
+(() => {
+  const E = Engine, { G, RES, RES_VI } = E;
+  const $ = s => document.querySelector(s);
+  const TERRAIN = {
+    wood: ['#3c7a4a', '#dff2dc'], brick: ['#b95a38', '#fbe3d7'], sheep: ['#a5cc5c', '#47691d'],
+    wheat: ['#ecc04a', '#7d5504'], ore: ['#8b95a3', '#f4f6f9'], desert: ['#dccb9d', '#978352'],
+  };
+  const PLAYERS = [['Đỏ', '#c8322b', '#fff'], ['Xanh', '#2462b8', '#fff'], ['Trắng', '#f5f4ee', '#1b2226'], ['Cam', '#ef8a1d', '#1b2226']];
+  const RAMP = ['#fbe9f3', '#e7b3d1', '#c76aa3', '#9a2f78', '#5f0f46'];
+  const KEY = 'catan-planner-v1';
+  const f1 = n => (Math.abs(n) < 0.05 ? 0 : n).toFixed(1).replace('.', ',');
+  const sgn = n => (n >= 0.05 ? '+' : n <= -0.05 ? '−' : '') + f1(Math.abs(n));
+  const pct = n => Math.round(n * 100) + '%';
+  const pname = p => `P${p + 1} ${PLAYERS[p][0]}`;
+  const names = a => a.map(r => RES_VI[r]).join(', ');
+  const ric = r => `<span class="ric" style="background:${TERRAIN[r][0]};color:${TERRAIN[r][1]}" title="${RES_VI[r]}"><svg aria-hidden="true"><use href="#i-${r}"/></svg></span>`;
+  const pawn = (p, sm) => `<span class="pawn${sm ? ' sm' : ''}" style="background:${PLAYERS[p][1]};color:${PLAYERS[p][2]}">${p + 1}</span>`;
+  const hx = h => `<span class="hx${E.isRed(h.num) ? ' red' : ''}">${ric(h.res)}<b>${h.num}</b></span>`;
+  const portName = t => t === '3:1' ? 'Cảng 3:1' : `Cảng 2:1 ${RES_VI[t]}`;
+
+  const S = {
+    board: null, players: 4, me: 0, placements: [], sel: null, edge: null, editing: false, show: 'top', hide: false, risk: true, noise: 0,
+    gen: { seed: '', numbers: 'spiral', ports: 'random', noCluster: true, noSameNumber: false, noLowPair: false },
+    W: cloneW(E.DEFAULTS),
+    /* chế độ Chơi: phase = 'setup' | 'game'; levels = độ khó theo ghế, bots = độ khó đang chọn cho từng bot */
+    mode: 'analyze', tab: 'list', play: { phase: 'setup', has: false, n: 4, bots: ['medium', 'medium', 'medium'], levels: [] },
+  };
+  const LEVELS = [['easy', 'Dễ'], ['medium', 'Vừa'], ['hard', 'Khó']], lvName = l => LEVELS.find(x => x[0] === l)[1];
+  const stash = {}; // bàn của chế độ đang không mở
+  let final = null, botTimer = 0;
+  let ctx, list = [], history = [], usedHash = '';
+  function cloneW(w) { const { base, ...rest } = E.mergeWeights(w); return rest; } // bỏ khoá "base" của bản lưu cũ
+
+  /* ---------- Tính toán ---------- */
+  const order = () => E.draftOrder(S.players);
+  const done = () => S.placements.length >= order().length;
+  const current = () => order()[S.placements.length];
+  const playing = () => S.mode === 'play';
+  /* khi chơi: giấu điểm cho tới lúc đặt xong */
+  const hid = () => playing() ? !done() : S.hide;
+  const view = () => playing() ? 'top' : S.show;
+  const botTurn = () => playing() && !done() && current() !== S.me;
+  const who = p => playing() ? (p === S.me ? 'Bạn' : `Bot ${lvName(S.play.levels[p])}`) : PLAYERS[p][0];
+  /* Khi ẩn điểm: không tự chọn chỗ tốt nhất và không xếp đường theo điểm, để khỏi lộ đáp án */
+  const chosen = () => list.find(x => x.v === S.sel) || (hid() ? null : list[0]) || null;
+  const roadsOf = x => hid() ? x.info.roads.slice().sort((a, b) => a.e - b.e) : x.info.roads;
+  const chosenEdge = x => S.edge !== null && x.info.roads.some(r => r.e === S.edge) ? S.edge : hid() ? roadsOf(x)[0].e : x.bestEdge;
+
+  function compute() {
+    history = S.placements.map((pl, i) => {
+      const l = E.evaluate(E.makeCtx(S.board, S.players, S.placements.slice(0, i), S.W));
+      const k = l.findIndex(x => x.v === pl.v);
+      return { ...pl, total: l[k].total, rank: k + 1, best: l[0].total, n: l.length };
+    });
+    ctx = E.makeCtx(S.board, S.players, S.placements, S.W);
+    list = done() ? [] : E.evaluate(ctx);
+    final = done() ? E.finalScores(ctx, Array.from({ length: S.players }, (_, p) => history.filter(h => h.p === p).map(h => h.total))) : null;
+  }
+  function update() { compute(); render(); persist(); queueBot(); }
+
+  /* ---------- Chế độ Chơi ---------- */
+  function queueBot() {
+    clearTimeout(botTimer);
+    if (!botTurn() || S.play.phase !== 'game') return;
+    botTimer = setTimeout(() => {
+      if (!botTurn() || S.play.phase !== 'game') return;
+      const m = E.pickBot(list, S.play.levels[current()]);
+      place(m.v, m.bestEdge); update();
+    }, 800);
+  }
+  const FIELDS = ['board', 'players', 'placements', 'me'];
+  const snap = () => ({ ...Object.fromEntries(FIELDS.map(k => [k, S[k]])), placements: S.placements.slice() });
+  function setMode(m) {
+    if (m === S.mode) return;
+    clearTimeout(botTimer); closePop(); $('#tip').hidden = true;
+    if (!playing() || S.play.has) stash[S.mode] = snap();
+    S.mode = m; S.editing = false; S.sel = S.edge = null;
+    if (stash[m]) Object.assign(S, stash[m]);
+    if (m === 'play' && !S.play.has) S.play.phase = 'setup';
+  }
+  function startGame() {
+    const n = S.play.n, me = Math.floor(Math.random() * n); let b = null;
+    for (let i = 0; i < 5 && !b; i++) b = E.generate({ ...S.gen, seed: newSeed() });
+    if (!b) b = E.generate({ seed: newSeed() });
+    const bots = S.play.bots.slice(), levels = Array.from({ length: n }, (_, p) => p === me ? null : bots.shift());
+    Object.assign(S.play, { phase: 'game', has: true, levels });
+    Object.assign(S, { board: b, players: n, placements: [], me, sel: null, edge: null });
+  }
+  function place(v, e) {
+    if (done() || !E.isLegal(v, S.placements)) return;
+    S.placements.push({ p: current(), v, e }); S.sel = S.edge = null;
+  }
+  function aiStep() {
+    const l = E.evaluate(E.makeCtx(S.board, S.players, S.placements, S.W));
+    const m = E.pickMove(l, S.noise); if (!m) return false;
+    place(m.v, m.bestEdge); return true;
+  }
+
+  /* ---------- Bàn cờ ---------- */
+  const rampColor = t => {
+    const x = Math.max(0, Math.min(1, t)) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(x)), k = x - i;
+    const c = n => [1, 3, 5].map(j => parseInt(RAMP[n].slice(j, j + 2), 16));
+    const a = c(i), b = c(i + 1); return `rgb(${a.map((q, j) => Math.round(q + (b[j] - q) * k)).join(',')})`;
+  };
+  const poly = (x, y, r, off) => Array.from({ length: 6 }, (_, i) => { const a = (off + 60 * i) * Math.PI / 180; return `${(x + r * Math.cos(a)).toFixed(1)},${(y + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
+  const line = (e, extra) => { const a = G.verts[G.edges[e].a], b = G.verts[G.edges[e].b], k = 0.17;
+    return `<line x1="${a.x + (b.x - a.x) * k}" y1="${a.y + (b.y - a.y) * k}" x2="${b.x - (b.x - a.x) * k}" y2="${b.y - (b.y - a.y) * k}" stroke-linecap="round" ${extra}/>`; };
+
+  function renderBoard() {
+    const o = [];
+    /* bàn cờ hẹp (điện thoại): phóng nhãn điểm cho dễ đọc và dễ bấm */
+    const z = Math.min(1.7, Math.max(1, 560 / ($('#board').clientWidth || 700)));
+    const x = !done() && !S.editing && !botTurn() ? chosen() : null;
+    const rates = E.robberRates(ctx, done() ? S.me : current(), x ? x.v : null);
+    o.push(`<polygon points="${poly(0, 0, 345, 0)}" fill="var(--sea)"/><polygon points="${poly(0, 0, 326, 0)}" fill="none" stroke="var(--sea-2)" stroke-width="3"/>`);
+    /* cảng */
+    S.board.ports.forEach((p, i) => {
+      const e = G.edges[p.edge], h = G.hexes[e.hex[0]], len = Math.hypot(e.x - h.x, e.y - h.y);
+      const px = e.x + (e.x - h.x) / len * 31, py = e.y + (e.y - h.y) / len * 31, t = p.type === '3:1' ? 'any' : p.type;
+      const [bg, fg] = t === 'any' ? ['#f7f3e6', '#2d4650'] : TERRAIN[t];
+      [e.a, e.b].forEach(v => o.push(`<line x1="${px}" y1="${py}" x2="${G.verts[v].x}" y2="${G.verts[v].y}" stroke="#6d4a2c" stroke-width="5" stroke-dasharray="4 2.5"/>`));
+      o.push(`<g class="port" data-port="${i}"><circle cx="${px}" cy="${py}" r="18" fill="${bg}" stroke="#fff" stroke-width="2"/>
+        <svg x="${px - 8}" y="${py - 14}" width="16" height="16" color="${fg}"><use href="#i-${t}"/></svg>
+        <text x="${px}" y="${py + 12}" font-size="10" font-weight="700" fill="${fg}">${t === 'any' ? '3:1' : '2:1'}</text></g>`);
+    });
+    /* ô đất */
+    G.hexes.forEach(h => {
+      const t = S.board.tiles[h.id], [bg, fg] = TERRAIN[t.res];
+      o.push(`<g class="hex" data-hex="${h.id}"><polygon points="${poly(h.x, h.y, 60, -90)}" fill="var(--sand)"/>
+        <polygon class="face" points="${poly(h.x, h.y, 55.5, -90)}" fill="${bg}"/>
+        <svg x="${h.x - 13}" y="${h.y - 46}" width="26" height="26" color="${fg}"><use href="#i-${t.res}"/></svg>`);
+      if (t.res === 'desert') o.push(`<svg x="${h.x - 15}" y="${h.y - 14}" width="30" height="30" color="#3c3a35"><use href="#i-robber"/></svg>`);
+      else {
+        const red = E.isRed(t.num), n = E.pipsOf(t.num), c = red ? '#b3261e' : '#22201b';
+        o.push(`<circle cx="${h.x}" cy="${h.y + 3}" r="18" fill="#f8efd6" stroke="#5a4a2c" stroke-opacity=".35"/>
+          <text class="tok" x="${h.x}" y="${h.y + 7}" font-size="${red ? 19 : 14 + n}" fill="${c}">${t.num}</text>`);
+        for (let i = 0; i < n; i++) o.push(`<circle cx="${h.x + (i - (n - 1) / 2) * 4.5}" cy="${h.y + 14}" r="1.5" fill="${c}"/>`);
+        if (S.risk && !playing()) o.push(`<text x="${h.x}" y="${h.y + 35 + 2 * z}" font-size="${11.5 * Math.min(z, 1.35)}" font-weight="${red ? 700 : 500}" fill="${fg}">${pct(rates[h.id])}</text>`);
+      }
+      o.push('</g>');
+    });
+    /* đường và nhà đã đặt */
+    S.placements.forEach(p => { o.push(line(p.e, 'stroke="#1b2226" stroke-width="12"'), line(p.e, `stroke="${PLAYERS[p.p][1]}" stroke-width="8"`)); });
+    /* hướng đường của vị trí đang chọn */
+    if (x) {
+      const ce = chosenEdge(x), col = PLAYERS[current()][1];
+      x.info.roads.forEach(r => {
+        const on = r.e === ce;
+        o.push(`<g class="rd" data-edge="${r.e}">${line(r.e, `stroke="#fff" stroke-width="${on ? 11 : 8}" stroke-opacity="${on ? 1 : .75}"`)}${line(r.e, on ? `stroke="${col}" stroke-width="7"` : 'stroke="#51666f" stroke-width="3" stroke-dasharray="1 7"')}${line(r.e, 'stroke="transparent" stroke-width="20"')}</g>`);
+      });
+      const tg = !hid() && x.info.roads.find(r => r.e === ce)?.target;
+      if (tg) o.push(`<circle cx="${G.verts[tg.u].x}" cy="${G.verts[tg.u].y}" r="19" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="5 4"/>`);
+    }
+    /* đỉnh hợp lệ */
+    if (!S.editing && view() !== 'ids' && list.length && !botTurn()) {
+      const max = list[0].total, min = list[list.length - 1].total;
+      list.map((c, i) => ({ c, i })).reverse().forEach(({ c, i }) => {
+        const V = G.verts[c.v], t = max > min ? (c.total - min) / (max - min) : 1, sel = x && x.v === c.v;
+        if (hid()) {
+          o.push(`<g class="vx${sel ? ' sel' : ''}" data-v="${c.v}"><circle cx="${V.x}" cy="${V.y}" r="${17 * z}" fill="transparent"/>${view() !== 'none' || sel ? `<circle class="mark" cx="${V.x}" cy="${V.y}" r="${(sel ? 11 : 7) * z}" fill="#51666f"/>` : ''}</g>`);
+          return;
+        }
+        const big = view() === 'all' || (view() === 'top' && i < 5) || sel;
+        const r = (big ? (i < 3 ? 16 : 13.5) : 5.5) * z;
+        o.push(`<g class="vx${sel ? ' sel' : ''}" data-v="${c.v}"><circle cx="${V.x}" cy="${V.y}" r="${17 * z}" fill="transparent"/>`);
+        if (view() !== 'none' || sel) o.push(`<circle class="mark" cx="${V.x}" cy="${V.y}" r="${r}" fill="${rampColor(t)}"/>`);
+        if (big) o.push(`<text x="${V.x}" y="${V.y + 3.7 * z}" font-size="${(i < 3 ? 11.5 : 10) * z}" font-weight="700" fill="${t > .58 ? '#fff' : '#2b0a20'}">${f1(c.total)}</text>`);
+        o.push('</g>');
+      });
+    }
+    if (view() === 'ids') G.verts.forEach(V => o.push(`<circle cx="${V.x}" cy="${V.y}" r="${10.5 * z}" fill="#14262d"/><text x="${V.x}" y="${V.y + 3.7 * z}" font-size="${10.5 * z}" font-weight="600" fill="#fff">${V.id + 1}</text>`));
+    /* chỗ xây tiếp được tính điểm bonus cho mỗi người */
+    if (final && !hid()) {
+      const used = {};
+      final.forEach(f => { if (!f.bonus) return; const { x: a, y: b } = G.verts[f.bonus.v], k = used[f.bonus.v] = (used[f.bonus.v] || 0) + 1, r = 8 + 6 * k;
+        o.push(`<circle cx="${a}" cy="${b}" r="${r}" fill="none" stroke="#1b2226" stroke-width="7"/><circle cx="${a}" cy="${b}" r="${r}" fill="none" stroke="${PLAYERS[f.p][1]}" stroke-width="4" stroke-dasharray="6 3"/>`); });
+    }
+    const last = S.placements.length - 1;
+    if (playing() && last >= 0 && !done()) { const { x: a, y: b } = G.verts[S.placements[last].v]; o.push(`<circle cx="${a}" cy="${b}" r="25" fill="none" stroke="#ffd84d" stroke-width="4"/>`); }
+    S.placements.forEach((p, i) => {
+      const { x: a, y: b } = G.verts[p.v], [, bg, fg] = PLAYERS[p.p];
+      o.push(`<g data-piece="${i}"><path d="M${a - 12} ${b + 12}V${b - 4}L${a} ${b - 15}L${a + 12} ${b - 4}V${b + 12}Z" fill="${bg}" stroke="#1b2226" stroke-width="2" stroke-linejoin="round"/><text x="${a}" y="${b + 8}" font-size="13" font-weight="700" fill="${fg}">${p.p + 1}</text></g>`);
+    });
+    const svg = $('#board'); svg.innerHTML = o.join(''); svg.classList.toggle('editing', S.editing);
+    $('#scale').innerHTML = list.length && view() !== 'ids' && !hid() ? `${f1(list[list.length - 1].total)} <i></i> ${f1(list[0].total)} điểm` : '';
+  }
+
+  /* ---------- Giải thích ---------- */
+  function explain(x) {
+    const I = x.info, W = S.W, n1 = S.players - 1, p = current();
+    const got = comboOk(I.comboReal);
+    const mono = RES.map(r => ({ r, ...I.mono[r] })).filter(m => x.info.hexes.some(h => h.res === m.r) && m.score > 0.05).sort((a, b) => b.score - a.score);
+    const mk = [...new Set(I.hexes.map(h => h.res))], up = mk.filter(r => I.adj[r] > 0.03), down = mk.filter(r => I.adj[r] < -0.03);
+    const t = I.expand[0];
+    const out = {
+      prod: I.hexes.map(h => `${RES_VI[h.res]} ${h.num}: ${h.pips} chấm × ${ctx.value[h.res].toFixed(2).replace('.', ',')}`).join('; ') || 'Không có ô sản xuất',
+      robber: I.hexes.map(h => `ô ${h.num} bị chặn ~${pct(h.rate)}`).join(', ').replace(/^ô/, 'Ô'),
+      div: x.second ? (I.added.length ? `Bổ sung ${names(I.added)}` : 'Không thêm loại mới') + (I.missing.length ? `; vẫn thiếu ${names(I.missing)}` : '; đủ cả 5 loại')
+        : `Có ${I.added.length} loại: ${names(I.added)}`,
+      dup: I.dup.length ? `Trùng số ${I.dup.join(', ')}: được ăn dồn nhưng nhiều lượt trắng tay` : 'Các số đều khác nhau',
+      combo: `${got.length ? 'Đạt ' + got.join(', ') : 'Chưa combo nào đạt'}. Hướng mạnh nhất: ${E.COMBOS.find(c => c.k === I.combo.main).label}`,
+      port: I.port ? `${portName(I.port)}${I.port !== '3:1' ? `, đang có ${x.P2[I.port]} chấm ${RES_VI[I.port]}` : `, áp cho ${E.sum(x.P2)} chấm tài nguyên`}`
+        : I.ownPorts.length ? `Tăng nguồn hàng cho ${I.ownPorts.map(portName).join(', ').toLowerCase()} đã có` : 'Không có cảng',
+      expand: t ? `Chỗ xây tiếp tốt nhất: đỉnh ${t.u + 1}, cách ${t.d} đường${t.contested ? ', đang bị tranh' : ''}${I.tempo > 0.6 ? '; đủ cặp Gỗ + Gạch để xây sớm' : I.tempo < 0.3 ? '; thiếu cặp Gỗ + Gạch nên ra chậm' : ''}` : 'Bị vây, không còn chỗ xây trong 3 đường',
+      mono: mono.length ? 'Nắm ' + mono.slice(0, 2).map(m => `${pct(m.share)} nguồn ${RES_VI[m.r]}${m.lacking ? ` (${m.lacking}/${n1} đối thủ thiếu)` : ''}`).join(', ') : 'Chưa vượt trội ở loại nào',
+      market: ctx.sets.some((s, q) => q !== p && s.length) ? [up.length && `đối thủ đang khan ${names(up)}, dễ đổi được giá`, down.length && `đối thủ đang dư ${names(down)}, khó đổi`].filter(Boolean).join('; ').replace(/^đ/, 'Đ') || 'Cung của đối thủ đang cân bằng' : 'Chưa đối thủ nào đặt quân',
+      deny: I.deny.length ? 'Lấy mất chỗ tốt của ' + I.deny.map(d => `P${d.q + 1} (−${f1(d.loss)})`).join(', ') : 'Đối thủ còn chỗ khác tốt ngang',
+      start: I.start ? `Nhận ngay ${names(I.start.hand) || 'không lá nào'}${I.start.road ? '; xây được 1 đường' : ''}${I.start.dev ? '; mua được 1 thẻ phát triển' : ''}` : '',
+    };
+    return E.COMPONENTS.filter(([k]) => k !== 'start' || x.second).map(([k, label]) => ({ k, label, val: x.parts[k], why: W[k] ? out[k] : 'Đang tắt (hệ số 0)' }));
+  }
+  const comboOk = c => E.COMBOS.filter(x => c.by[x.k].ok).map(x => x.label);
+  /* Bảng 5 combo của cả bộ quân sau khi đặt; cột điểm cộng lại bằng dòng "Combo tài nguyên" */
+  function comboTable(x) {
+    const I = x.info, now = I.comboReal.by;
+    const rows = E.COMBOS.map(c => {
+      const r = now[c.k], d = S.W.combo * (I.combo.by[c.k].pts - I.combo0.by[c.k].pts), port = c.k === 'port';
+      const why = port ? (r.type ? `${portName(r.type)}, ${r.amt} chấm` : 'chưa có cảng') : r.miss.length ? `thiếu ${names(r.miss)}` : `${r.amt} chấm`;
+      return `<tr class="${r.ok ? 'got' : ''}"><th scope="row">${c.label}${I.combo.main === c.k ? ' <em>hướng chính</em>' : ''}<small>${why}</small></th>${r.miss.length ? '<td class="none">thiếu</td>' : `<td>${port && !r.type ? '–' : pct(r.bal)}</td>`}<td>${pct(c.need)}</td><td>${r.ok ? 'đạt' : 'chưa'}</td><td>${sgn(d)}</td></tr>`;
+    }).join('');
+    return `<h3 class="sub">Combo sau khi đặt</h3><div class="scroll"><table class="combos"><thead><tr><th scope="col">Combo</th><th scope="col">Cân bằng</th><th scope="col">Cần</th><th scope="col"></th><th scope="col">Điểm</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="hint">${x.second ? 'Điểm là phần tăng thêm so với trước khi đặt. Hướng phụ chỉ tính một nửa, nên có thể giảm khi bạn đổi hướng chính.' : `Mức cân bằng là của riêng nhà này. Điểm đã giả định nhà thứ 2 thêm khoảng ${E.GUESS} chấm mỗi loại.`}</p>`;
+  }
+  function tags(x) {
+    const t = [], I = x.info;
+    if (I.port) t.push(portName(I.port));
+    if (x.second && I.added.length) t.push('Thêm ' + names(I.added));
+    const got = comboOk(I.comboReal); if (got.length) t.push('Combo ' + got.join(', '));
+    const m = RES.map(r => ({ r, ...I.mono[r] })).filter(q => q.share >= 0.5 && x.P2[q.r] >= 4 && I.hexes.some(h => h.res === q.r)).sort((a, b) => b.share - a.share)[0];
+    if (m) t.push(`Nắm ${pct(m.share)} ${RES_VI[m.r]}`);
+    const red = I.hexes.filter(h => E.isRed(h.num));
+    if (red.length) t.push(`Ô ${red.map(h => h.num).join(', ')} bị chặn ~${pct(Math.max(...red.map(h => h.rate)))}`);
+    if (!t.length) t.push(`${x.pips} chấm`);
+    return t;
+  }
+
+  /* ---------- Kết quả chung cuộc ---------- */
+  function resultRow(f, i) {
+    const P = f.dev.P, pt = f.dev.port, b = f.bonus, full = RES.filter(r => P[r] >= 3), low = RES.filter(r => P[r] && P[r] < 3), none = RES.filter(r => !P[r]);
+    const cells = [['Nhà 1', f.houses[0]], ['Nhà 2', f.houses[1]], ['Phát triển', f.dev.score], ['Tranh chấp', f.contest], ['Bonus', b ? b.score : 0]];
+    const mine = history.filter(h => h.p === f.p);
+    const portTxt = !pt ? 'Không có cảng nào ở gần.' : `${pt.types.map(portName).join(', ')} (${pt.d ? `cần thêm ${pt.d} đường` : 'đang giữ'}${pt.rivals ? `, ${pt.rivals} đối thủ cũng ở gần` : ''}) ${f.dev.gain ? `bù được ${f.dev.gain < 0.05 ? 'dưới 0,1' : f1(f.dev.gain)} chấm.` : 'không bù thêm gì.'}`;
+    const why = [
+      ...mine.map((h, k) => [`Nhà ${k + 1}`, `Đỉnh ${h.v + 1}, hạng ${h.rank}/${h.n} lúc đặt${h.rank > 1 ? `, kém chỗ tốt nhất ${f1(h.best - h.total)}` : ''}.`]),
+      ['Phát triển', `${full.length ? `Đủ 3 chấm: ${names(full)}. ` : ''}${low.length ? `Còn ít: ${low.map(r => `${RES_VI[r]} ${P[r]}`).join(', ')}. ` : ''}${none.length ? `Thiếu: ${names(none)}. ` : ''}${full.length < 5 ? portTxt : ''}`],
+      ['Tranh chấp', `Gỗ ${Math.min(4, P.wood)}/4, Gạch ${Math.min(4, P.brick)}/4${P.wheat >= 2 ? ', thưởng Lúa +1' : ''}${P.sheep >= 2 ? ', thưởng Cừu +1' : ''}.`],
+      ['Bonus', b ? `Đỉnh ${b.v + 1} trị giá ${f1(b.full)}, chưa xây nên tính nửa còn ${f1(b.full / 2)}${b.rivals.length ? `; tranh với ${b.rivals.map(q => `P${q + 1}`).join(', ')} nên giữ ${pct(b.share)}` : ''}.` : 'Không còn chỗ nào chỉ cần 1 đường và 1 nhà.'],
+    ];
+    return `<li class="res${f.p === S.me ? ' me' : ''}"><div class="rhead"><span class="rk">${i + 1}</span>${pawn(f.p, 1)}<b>${playing() ? who(f.p) : pname(f.p) + (f.p === S.me ? ' (tôi)' : '')}</b><span class="sc">${f1(f.total)}</span></div>
+      <dl class="cells">${cells.map(([l, v]) => `<div><dt>${l}</dt><dd>${f1(v)}</dd></div>`).join('')}</dl>
+      <details><summary>Vì sao</summary><dl class="whys">${why.map(([l, t]) => `<dt>${l}</dt><dd>${t}</dd>`).join('')}</dl></details></li>`;
+  }
+
+  /* ---------- Bảng của chế độ Chơi ---------- */
+  function renderPlay() {
+    const el = $('#play'), pl = S.play;
+    if (!playing()) return;
+    if (pl.phase === 'setup') {
+      el.innerHTML = `<h2>Ván mới</h2><p class="hint" style="margin-top:0">Map và lượt đi của bạn được chọn ngẫu nhiên. Điểm được giấu tới khi mọi người đặt xong 2 nhà; ai có tổng điểm cao nhất thì thắng.</p>
+        <p class="legend">Số người chơi</p><div class="seg wide" role="group" aria-label="Số người chơi">${[2, 3, 4].map(n => `<button data-n="${n}" aria-pressed="${pl.n === n}">${n}</button>`).join('')}</div>
+        ${pl.bots.slice(0, pl.n - 1).map((l, i) => `<p class="legend">Bot ${i + 1}</p><div class="seg wide" role="group" aria-label="Độ khó bot ${i + 1}">${LEVELS.map(([k, t]) => `<button data-bot="${i}" data-lv="${k}" aria-pressed="${l === k}">${t}</button>`).join('')}</div>`).join('')}
+        <p class="hint">Bot chọn ngẫu nhiên trong các chỗ điểm cao nhất, điểm càng cao càng dễ được chọn. Dễ: 8 chỗ, Vừa: 4 chỗ, Khó: 2 chỗ.</p>
+        <button class="btn primary full" data-start style="margin-top:12px">Bắt đầu</button>
+        ${pl.has ? '<button class="btn full" data-back style="margin-top:8px">Quay lại ván đang mở</button>' : ''}`;
+      return;
+    }
+    if (done()) {
+      const rank = final.findIndex(f => f.p === S.me), win = final[0];
+      el.innerHTML = `<h2 class="verdict">${rank === 0 ? 'Bạn thắng!' : `Bạn xếp hạng ${rank + 1}/${S.players}`}</h2>
+        <p>${rank === 0 ? `Hơn người thứ nhì ${f1(win.total - final[1].total)} điểm.` : `P${win.p + 1} ${who(win.p)} thắng, hơn bạn ${f1(win.total - final[rank].total)} điểm.`}</p>
+        <div class="row" style="margin-top:12px"><button class="btn primary" data-start>Chơi ván nữa</button><button class="btn" data-setup>Đổi bot</button><button class="btn" data-analyze>Mở trong Phân tích</button></div>
+        <p class="hint">Vòng nét đứt trên bàn là chỗ xây tiếp được tính bonus của mỗi người. “Mở trong Phân tích” sẽ thay map đang có ở đó.</p>`;
+      return;
+    }
+    el.innerHTML = `<h2>Người chơi</h2><ul class="seats">${Array.from({ length: S.players }, (_, p) => `<li>${pawn(p, 1)} ${who(p)}</li>`).join('')}</ul><button class="btn" data-setup style="margin-top:12px">Ván mới</button>`;
+  }
+
+  /* Thanh dưới cùng trên điện thoại: vị trí đang chọn và nút đặt */
+  function renderBar() {
+    const el = $('#mbar'), setup = playing() && S.play.phase === 'setup';
+    el.hidden = setup || S.editing || (done() && !playing());
+    if (el.hidden) return;
+    if (done()) { el.innerHTML = '<button class="btn primary full" data-start>Chơi ván nữa</button>'; return; }
+    if (botTurn()) { el.innerHTML = `<p class="mwait">${pawn(current(), 1)} ${who(current())} đang chọn chỗ…</p>`; return; }
+    const x = chosen();
+    if (!x) { el.innerHTML = `<p class="mwait">${pawn(current(), 1)} ${playing() ? 'Tới lượt bạn. ' : ''}Chạm một đỉnh để chọn.</p>`; return; }
+    el.innerHTML = `<div class="minfo"><span class="hxs">${x.info.hexes.map(hx).join('')}</span><small>${hid() ? `Đỉnh ${x.v + 1}` : `<b>${f1(x.total)} điểm</b>, hạng ${list.indexOf(x) + 1}`}${x.info.port ? `, ${portName(x.info.port)}` : ''}</small></div>
+      ${x.info.roads.length > 1 ? '<button class="btn" data-turn>Đổi đường</button>' : ''}<button class="btn primary" data-put>Đặt nhà</button>`;
+  }
+
+  /* ---------- Bảng bên phải ---------- */
+  function renderList() {
+    const el = $('#list'), x = chosen();
+    $('#h-top').textContent = done() ? 'Kết quả sau khi đặt xong' : `Vị trí tốt nhất cho ${pname(current())}, nhà thứ ${ctx.sets[current()].length + 1}`;
+    if (hid()) {
+      $('#h-top').textContent = done() ? 'Đã đặt xong' : `Lượt của ${pname(current())}, nhà thứ ${ctx.sets[current()].length + 1}`;
+      el.innerHTML = `<li><p style="margin-bottom:10px">Điểm đang ẩn. ${done() ? 'Hiện điểm để xem mỗi lượt xếp hạng mấy.' : 'Tự chọn một đỉnh trên bàn cờ, rồi hiện điểm để đối chiếu.'}</p><button class="btn primary" data-reveal>Hiện điểm</button></li>`;
+      return;
+    }
+    if (done()) {
+      el.innerHTML = final.map(resultRow).join('');
+      return;
+    }
+    el.innerHTML = list.slice(0, 6).map((c, i) => `<li><button data-pick="${c.v}" aria-pressed="${!!x && x.v === c.v}"><span class="rk">${i + 1}</span><span class="sc">${f1(c.total)}</span><span class="hxs">${c.info.hexes.map(hx).join('')}</span><span class="tags">${tags(c).map(t => `<span>${t}</span>`).join('')}</span></button></li>`).join('');
+  }
+  function renderDetail() {
+    const el = $('#detail');
+    el.hidden = (hid() && done()) || botTurn();
+    if (el.hidden) return;
+    if (done()) {
+      el.innerHTML = `<h2>Từng lượt đặt</h2><div class="scroll"><table><thead><tr><th>Lượt</th><th>Đỉnh</th><th>Điểm</th><th>Hạng</th><th>Kém hạng 1</th></tr></thead><tbody>${history.map((h, i) => `<tr class="${h.p === S.me ? 'mine' : ''}"><td>${i + 1} ${pawn(h.p, 1)}</td><td>${h.v + 1}</td><td>${f1(h.total)}</td><td>${h.rank}</td><td>${f1(h.best - h.total)}</td></tr>`).join('')}</tbody></table></div>`;
+      return;
+    }
+    const x = chosen(); if (!x) { el.innerHTML = `<p>${list.length ? 'Chưa chọn đỉnh nào.' : 'Không còn đỉnh hợp lệ.'}</p>`; return; }
+    const roadBtns = `<div class="roads" role="group" aria-label="Hướng đường">${roadsOf(x).map(r => `<button class="opt" data-road="${r.e}" aria-pressed="${r.e === chosenEdge(x)}"><span>Đường ${x.v + 1}–${(G.edges[r.e].a === x.v ? G.edges[r.e].b : G.edges[r.e].a) + 1}</span>${hid() ? '' : `<span style="color:var(--ink-2)">${r.target ? `hướng tới đỉnh ${r.target.u + 1}` : 'không có chỗ xây tiếp'}</span>`}</button>`).join('')}</div>
+      <button class="btn primary full" id="put"${S.editing ? ' disabled' : ''}>${playing() ? 'Đặt nhà ở đây' : `Đặt nhà cho ${pname(current())}`}</button>`;
+    if (hid()) {
+      el.innerHTML = `<h2 style="margin-bottom:6px">Đỉnh ${x.v + 1}</h2><span class="hxs">${x.info.hexes.map(hx).join('')}</span>${x.info.port ? `<p class="hint">${portName(x.info.port)}</p>` : ''}${roadBtns}`;
+      return;
+    }
+    const rank = list.indexOf(x) + 1, rows = explain(x);
+    const hi = Math.max(1, ...rows.map(r => r.val)), lo = Math.max(0, ...rows.map(r => -r.val)), span = hi + lo, zero = lo / span * 100;
+    el.innerHTML = `<div class="dhead"><div><h2 style="margin-bottom:6px">Đỉnh ${x.v + 1}, hạng ${rank}/${list.length}</h2><span class="hxs">${x.info.hexes.map(hx).join('')}</span></div><div class="big">${f1(x.total)} <small>điểm</small></div></div>
+      ${roadBtns}
+      <dl class="bars" style="--zero:${zero}%">${rows.map(r => { const w = Math.abs(r.val) / span * 100;
+        return `<div class="bar"><dt>${r.label}</dt><dd class="plot" style="margin:0" aria-hidden="true">${Math.abs(r.val) >= 0.05 ? `<i class="${r.val > 0 ? 'pos' : 'neg'}" style="width:${w}%;left:${r.val > 0 ? zero : zero - w}%"></i>` : ''}</dd><dd class="val">${sgn(r.val)}</dd><dd class="why">${r.why}</dd></div>`; }).join('')}</dl>
+      <div class="sumrow"><span>Tổng</span><span>${f1(x.total)}</span></div>
+      ${comboTable(x)}`;
+  }
+
+  /* ---------- Lượt đặt, bảng tài nguyên ---------- */
+  function renderDraft() {
+    const o = order(), i0 = S.placements.length;
+    $('#draft').innerHTML = o.map((p, i) => `${i === S.players ? '<li class="gap" aria-hidden="true"></li>' : ''}<li class="${i === i0 ? 'now' : ''}" title="${pname(p)}, nhà thứ ${i < S.players ? 1 : 2}">${pawn(p)}<span>${history[i] ? (hid() ? 'xong' : f1(history[i].total)) : i === i0 ? '…' : '–'}</span></li>`).join('');
+    if (playing()) {
+      $('#turnline').textContent = done() ? 'Đã đặt xong.' : botTurn() ? `Lượt ${i0 + 1}/${o.length}: P${current() + 1} ${who(current())} đang chọn…` : `Lượt ${i0 + 1}/${o.length}: tới bạn, đặt nhà thứ ${ctx.sets[S.me].length + 1}.`;
+      return;
+    }
+    const isMe = !done() && current() === S.me;
+    $('#turnline').textContent = S.editing ? 'Đang sửa map: bấm vào ô đất hoặc cảng để đổi.' : done() ? 'Đã đặt xong. Hoàn tác để thử phương án khác.'
+      : `Lượt ${i0 + 1}/${o.length}: ${isMe ? `tới bạn (${pname(current())})` : `tới ${pname(current())}`}. ${hid() ? 'Bấm một đỉnh để chọn, rồi bấm Đặt nhà.' : 'Bấm một đỉnh để xem điểm, rồi bấm Đặt nhà.'}`;
+    const lock = S.editing || done();
+    $('#toMe').disabled = lock || isMe; $('#step').disabled = lock; $('#all').disabled = lock;
+    $('#undo').disabled = S.editing || !i0; $('#clear').disabled = S.editing || !i0;
+  }
+  function renderTable() {
+    const rows = Array.from({ length: S.players }, (_, p) => {
+      const P = ctx.prods[p], M = E.monoInfo(ctx, p, ctx.sets[p], P, S.placements).by, tot = E.sum(P), rates = E.robberRates(ctx, p, null);
+      let lost = 0; ctx.sets[p].forEach(v => G.verts[v].hex.forEach(h => { lost += ctx.pip[h] * rates[h]; }));
+      const ports = E.portsOf(ctx, ctx.sets[p]), two = ctx.sets[p].length === 2;
+      return `<tr class="${p === S.me ? 'me' : ''}"><th scope="row">${pawn(p, 1)} ${who(p)}</th>${RES.map(r => P[r]
+        ? `<td class="${M[r].share >= 0.5 && P[r] >= 4 ? 'mono' : ''}">${P[r]}<small>${pct(M[r].share)}</small></td>` : `<td class="${two ? 'none' : ''}">${two ? 'thiếu' : '–'}</td>`).join('')}
+        <td>${tot || '–'}</td><td>${ports.length ? ports.map(t => t === '3:1' ? '3:1' : '2:1 ' + RES_VI[t]).join(', ') : '–'}</td><td>${tot ? '−' + pct(lost / tot) : '–'}</td><td class="cb">${comboOk(E.comboInfo(ctx, P, ctx.sets[p])).join(', ') || '–'}</td></tr>`;
+    });
+    $('#table').innerHTML = `<thead><tr><th scope="col">Người chơi</th>${RES.map(r => `<th scope="col">${ric(r)}<br>${RES_VI[r]}</th>`).join('')}<th scope="col">Tổng</th><th scope="col">Cảng</th><th scope="col">Mất vì<br>robber</th><th scope="col">Combo đạt</th></tr></thead><tbody>${rows.join('')}</tbody>
+      <tfoot><tr><th scope="row">Cả bàn</th>${RES.map(r => `<td>${ctx.boardPips[r]}</td>`).join('')}<td>${E.sum(ctx.boardPips)}</td><td></td><td></td><td></td></tr>
+      <tr><th scope="row">Giá trị 1 chấm</th>${RES.map(r => `<td>×${ctx.value[r].toFixed(2).replace('.', ',')}</td>`).join('')}<td></td><td></td><td></td><td></td></tr></tfoot>`;
+  }
+  function renderStatus() {
+    const c = E.checkBoard(S.board), el = $('#mapstatus'), li = a => a.map(t => `<li>${t}</li>`).join('');
+    el.className = 'status ' + (c.errors.length ? 'bad' : 'ok');
+    el.innerHTML = `<strong>${c.errors.length ? 'Map chưa đúng luật' : 'Map đúng luật'}</strong>${c.errors.length || c.notes.length ? `<ul>${li(c.errors)}${li(c.notes)}</ul>` : 'Đủ ô đất, token, cảng; 6/8 không kề nhau.'}`;
+  }
+
+  /* ---------- Thanh trượt ---------- */
+  const SL = {
+    robberSliders: [['hot', 'Ô 6/8 hấp dẫn robber gấp', 1, 5, 0.25], ['robber', 'Mức phạt vì bị cướp', 0, 3, 0.1]],
+    phaseSlider: [['phase', 'Trọng tâm chiến lược', 0, 1, 0.05]],
+    sliders: [...E.COMPONENTS.filter(([k]) => k !== 'robber').map(([k, l]) => [k, l, 0, k === 'combo' ? 3 : 2, 0.1]), ['scarcity', 'Độ hiếm trên bàn', 0, 1, 0.1]],
+    comboSliders: E.COMBOS.map(c => ['combos.' + c.k, c.label, 0, 3, 0.1]),
+    earlySliders: RES.map(r => ['early.' + r, RES_VI[r], 0.3, 1.7, 0.05]),
+    lateSliders: RES.map(r => ['late.' + r, RES_VI[r], 0.3, 1.7, 0.05]),
+  };
+  const getW = k => { const [a, b] = k.split('.'); return b ? S.W[a][b] : S.W[a]; };
+  const setW = (k, v) => { const [a, b] = k.split('.'); if (b) S.W[a][b] = v; else S.W[a] = v; };
+  const wText = (k, v) => k === 'phase' ? (v < 0.4 ? 'đầu game' : v > 0.6 ? 'cuối game' : 'cân bằng') : '×' + String(+v.toFixed(2)).replace('.', ',');
+  function buildSliders() {
+    Object.entries(SL).forEach(([id, rows]) => {
+      $('#' + id).innerHTML = rows.map(([k, l, a, b, s]) => `<label class="slider"><span>${l}</span><output>${wText(k, getW(k))}</output><input type="range" data-w="${k}" min="${a}" max="${b}" step="${s}" value="${getW(k)}"></label>`).join('');
+    });
+  }
+  function renderHint() {
+    if (!list.length) { $('#robberHint').textContent = ''; return; }
+    const pick = red => { const a = list.flatMap(x => x.info.hexes.filter(h => red ? E.isRed(h.num) : h.num === 5 || h.num === 9).map(h => h.rate)); return a.length ? a.reduce((s, q) => s + q, 0) / a.length : 0; };
+    $('#robberHint').textContent = `Nếu đặt nhà cạnh ô 6/8, ô đó bị chặn trung bình ${pct(pick(true))} thời gian; ô 5/9 là ${pct(pick(false))}.`;
+  }
+
+  function syncControls() {
+    $('#seed').value = S.gen.seed; ['numbers', 'ports'].forEach(k => { $('#' + k).value = S.gen[k]; });
+    ['noCluster', 'noSameNumber', 'noLowPair'].forEach(k => { $('#' + k).checked = S.gen[k]; });
+    $('#players').value = S.players;
+    $('#me').innerHTML = Array.from({ length: S.players }, (_, p) => `<option value="${p}">${pname(p)}, đi thứ ${p + 1}</option>`).join('');
+    $('#me').value = S.me; $('#noise').value = String(S.noise); $('#risk').checked = S.risk;
+    $('#edit').setAttribute('aria-pressed', S.editing); $('#edit').textContent = S.editing ? 'Xong, thoát sửa' : 'Sửa map';
+    document.querySelectorAll('#show button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.v === S.show); });
+    $('#show [data-v="all"]').disabled = hid(); $('#show [data-v="top"]').textContent = hid() ? 'Đỉnh trống' : 'Top 5';
+    $('#hide').textContent = hid() ? 'Hiện điểm' : 'Ẩn điểm'; $('#hide').setAttribute('aria-pressed', hid());
+  }
+  function render() {
+    const setup = playing() && S.play.phase === 'setup';
+    document.body.dataset.mode = S.mode; document.body.dataset.tab = S.tab; document.body.dataset.state = setup ? 'setup' : done() ? 'done' : 'on';
+    document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === S.mode));
+    document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === S.tab));
+    renderPlay(); renderBar(); syncControls(); if (setup) return; renderDraft(); renderBoard(); renderList(); renderDetail(); renderTable(); renderStatus(); renderHint(); }
+
+  /* ---------- Lưu, config, link ---------- */
+  const toCfg = x => E.toConfig(x.board, x.players, x.placements, x.me);
+  const config = () => toCfg(S);
+  function pretty(c) {
+    const row = a => '[' + a.map(x => JSON.stringify(x)).join(', ') + ']';
+    return `{\n  "rows": [\n${c.rows.map(r => '    ' + row(r)).join(',\n')}\n  ],\n  "ports": ${row(c.ports)},\n  "players": ${c.players},\n  "me": ${c.me},\n  "placements": [${c.placements.length ? '\n' + c.placements.map(p => '    ' + JSON.stringify(p)).join(',\n') + '\n  ' : ''}]\n}`;
+  }
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify({ config: playing() ? stash.analyze && toCfg(stash.analyze) : config(), mode: S.mode, play: { ...S.play, config: S.play.has ? (playing() ? config() : toCfg(stash.play)) : null }, gen: S.gen, W: S.W, show: S.show, hide: S.hide, risk: S.risk, noise: S.noise, hash: location.hash })); } catch { /* trình duyệt chặn lưu: bỏ qua */ }
+  }
+  function load(c) {
+    const r = E.parseConfig(c);
+    Object.assign(S, { board: r.board, players: r.players, placements: r.placements, me: r.me, sel: null, edge: null });
+  }
+  const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const dec = s => { try { return JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))); } catch { throw new Error('nội dung không đọc được, có thể link bị cắt mất một đoạn'); } };
+  function generate(seed) {
+    S.gen.seed = seed;
+    const b = E.generate(S.gen);
+    if (!b) return false;
+    Object.assign(S, { board: b, placements: [], sel: null, edge: null, editing: false }); closePop(); return true;
+  }
+  const newSeed = () => Math.random().toString(36).slice(2, 8);
+  function fromHash() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (h.get('map') || h.get('seed')) setMode('analyze');
+    try {
+      if (h.get('map')) { load(dec(h.get('map'))); S.gen.seed = ''; }
+      else if (h.get('seed')) generate(h.get('seed'));
+      else return false;
+    } catch (e) { openDialog('Không mở được link map: ' + e.message); return false; }
+    /* bỏ map khỏi địa chỉ để tải lại trang không ghi đè những gì đang làm; vài trình duyệt cấm replaceState trên file:// */
+    try { window.history.replaceState(null, '', location.pathname + location.search); } catch { location.hash = ''; }
+    return true;
+  }
+
+  /* ---------- Hộp config ---------- */
+  const msg = (t, cls) => { $('#msg').textContent = t || ''; $('#msg').className = 'msg ' + (cls || ''); };
+  function openDialog(err) { $('#json').value = S.board ? pretty(config()) : ''; msg(err, err ? 'err' : ''); $('#dlg').showModal(); }
+  async function copy(text, okText) {
+    try { await navigator.clipboard.writeText(text); msg(okText, 'fine'); }
+    catch { const t = $('#json'), old = t.value; t.value = text; t.select(); const ok = document.execCommand('copy'); t.value = old; msg(ok ? okText : 'Trình duyệt chặn chép tự động, hãy chọn và chép tay.', ok ? 'fine' : 'err'); }
+  }
+
+  /* ---------- Sửa map ---------- */
+  function closePop() { $('#pop').hidden = true; }
+  function openPop(el, html) {
+    const pop = $('#pop'), w = $('#wrap').getBoundingClientRect(), r = el.getBoundingClientRect();
+    pop.innerHTML = html; pop.hidden = false;
+    pop.style.left = Math.max(0, Math.min(w.width - pop.offsetWidth, r.left - w.left + r.width / 2 - pop.offsetWidth / 2)) + 'px';
+    pop.style.top = Math.max(0, Math.min(w.height - pop.offsetHeight, r.bottom - w.top - 10)) + 'px';
+  }
+  function editHex(id) {
+    const t = S.board.tiles[id], el = $(`[data-hex="${id}"]`);
+    openPop(el, `<div class="opts">${[...RES, 'desert'].map(r => `<button data-set="res" data-id="${id}" data-val="${r}" aria-pressed="${t.res === r}">${ric(r)}${RES_VI[r]}</button>`).join('')}</div>
+      ${t.res === 'desert' ? '' : `<div class="opts nums">${Object.keys(E.PIPS).map(n => `<button data-set="num" data-id="${id}" data-val="${n}" aria-pressed="${t.num === +n}">${n}</button>`).join('')}</div>`}`);
+  }
+  function editPort(i) {
+    const cur = S.board.ports[i].type;
+    openPop($(`[data-port="${i}"]`), `<div class="opts">${['3:1', ...RES].map(r => `<button data-set="port" data-id="${i}" data-val="${r}" aria-pressed="${cur === r}">${r === '3:1' ? '3:1' : ric(r) + RES_VI[r]}</button>`).join('')}</div>`);
+  }
+  function missingNumber() {
+    const c = {}; E.TOKENS_AR.forEach(n => { c[n] = (c[n] || 0) + 1; }); S.board.tiles.forEach(t => { if (t.num) c[t.num]--; });
+    return +(Object.keys(c).find(n => c[n] > 0) || 5);
+  }
+
+  /* ---------- Tooltip ---------- */
+  function tip(ev) {
+    const el = $('#tip'), t = ev.target.closest('[data-v],[data-hex],[data-piece],[data-port]');
+    if (!t || !$('#pop').hidden || ev.pointerType === 'touch') { el.hidden = true; return; }
+    let h = '';
+    if (t.dataset.v) {
+      const c = list.find(q => q.v === +t.dataset.v); if (!c) return;
+      const what = `Đỉnh ${c.v + 1}: ${c.info.hexes.map(q => `${RES_VI[q.res]} ${q.num}`).join(', ')}`;
+      h = hid() ? what + (c.info.port ? `<br>${portName(c.info.port)}` : '') : `<b>${f1(c.total)} điểm</b>, hạng ${list.indexOf(c) + 1}<br>${what}<br>${tags(c).join('<br>')}`;
+    } else if (t.dataset.piece) {
+      const q = history[+t.dataset.piece]; h = `<b>${pname(q.p)}</b><br>Đỉnh ${q.v + 1}${hid() ? '' : `, ${f1(q.total)} điểm, hạng ${q.rank} lúc đặt`}`;
+    } else if (t.dataset.hex) {
+      const id = +t.dataset.hex, q = S.board.tiles[id];
+      h = q.res === 'desert' ? '<b>Sa mạc</b><br>Không sản xuất, robber bắt đầu ở đây' : `<b>${RES_VI[q.res]} ${q.num}</b><br>${E.pipsOf(q.num)}/36 lượt đổ ra số này`;
+    } else { h = `<b>${portName(S.board.ports[+t.dataset.port].type)}</b>`; }
+    el.innerHTML = h; el.hidden = false;
+    const w = $('#wrap').getBoundingClientRect(), x = ev.clientX - w.left, y = ev.clientY - w.top;
+    el.style.left = Math.max(0, Math.min(w.width - el.offsetWidth, x + 14)) + 'px';
+    el.style.top = (y + 18 + el.offsetHeight > w.height ? y - el.offsetHeight - 12 : y + 18) + 'px';
+  }
+
+  /* ---------- Sự kiện ---------- */
+  function bind() {
+    const on = (s, e, f) => $(s).addEventListener(e, f);
+    on('#gen', 'click', () => { let ok = false; for (let i = 0; i < 5 && !ok; i++) ok = generate(newSeed()); update(); });
+    on('#seed', 'change', e => { const v = e.target.value.trim(); if (v && generate(v)) update(); });
+    ['numbers', 'ports'].forEach(k => on('#' + k, 'change', e => { S.gen[k] = e.target.value; persist(); }));
+    ['noCluster', 'noSameNumber', 'noLowPair'].forEach(k => on('#' + k, 'change', e => { S.gen[k] = e.target.checked; persist(); }));
+    on('#beginner', 'click', () => { Object.assign(S, { board: E.beginnerBoard(), placements: [], sel: null, edge: null }); S.gen.seed = ''; closePop(); update(); });
+    on('#edit', 'click', () => { S.editing = !S.editing; closePop(); update(); });
+    on('#players', 'change', e => { S.players = +e.target.value; S.me = Math.min(S.me, S.players - 1); S.placements = []; S.sel = S.edge = null; update(); });
+    on('#me', 'change', e => { S.me = +e.target.value; update(); });
+    on('#noise', 'change', e => { S.noise = +e.target.value; persist(); });
+    on('#risk', 'change', e => { S.risk = e.target.checked; update(); });
+    const toggleHide = () => { S.hide = !S.hide; if (S.hide && S.show === 'all') S.show = 'top'; $('#tip').hidden = true; update(); };
+    on('#hide', 'click', toggleHide);
+    on('#mode', 'click', e => { const b = e.target.closest('button'); if (b) { setMode(b.dataset.m); update(); } });
+    on('#tabs', 'click', e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.t; render(); } });
+    on('#quickmap', 'click', () => $('#gen').click());
+    const putNow = () => { const x = chosen(); if (!x || done() || botTurn()) return; place(x.v, chosenEdge(x)); update(); };
+    const start = () => { startGame(); update(); window.scrollTo(0, 0); };
+    on('#mbar', 'click', e => {
+      if (e.target.closest('[data-start]')) start();
+      else if (e.target.closest('[data-put]')) putNow();
+      else if (e.target.closest('[data-turn]')) { const x = chosen(), r = roadsOf(x), i = r.findIndex(o => o.e === chosenEdge(x)); S.sel = x.v; S.edge = r[(i + 1) % r.length].e; update(); }
+    });
+    on('#play', 'click', e => {
+      const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+      if (d.start !== undefined) { start(); return; }
+      if (d.n) S.play.n = +d.n;
+      else if (d.lv) S.play.bots[+d.bot] = d.lv;
+      else if (d.setup !== undefined) S.play.phase = 'setup';
+      else if (d.back !== undefined) S.play.phase = 'game';
+      else if (d.analyze !== undefined) { const g = structuredClone(snap()); setMode('analyze'); Object.assign(S, g, { hide: false, tab: 'list' }); S.gen.seed = ''; }
+      update();
+      if (d.n) $(`#play [data-n="${d.n}"]`)?.focus(); else if (d.lv) $(`#play [data-bot="${d.bot}"][data-lv="${d.lv}"]`)?.focus();
+    });
+    on('#guide', 'click', () => $('#help').showModal());
+    on('#help', 'click', e => { if (e.target.id === 'help' || e.target.closest('[data-close]')) $('#help').close(); });
+    on('#show', 'click', e => { const b = e.target.closest('button'); if (b) { S.show = b.dataset.v; update(); } });
+    on('#step', 'click', () => { aiStep(); update(); });
+    on('#all', 'click', () => { while (!done() && aiStep()); update(); });
+    on('#toMe', 'click', () => { while (!done() && current() !== S.me && aiStep()); update(); });
+    on('#undo', 'click', () => { S.placements.pop(); S.sel = S.edge = null; update(); });
+    on('#clear', 'click', () => { S.placements = []; S.sel = S.edge = null; update(); });
+    document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.w; if (!k) return; setW(k, +e.target.value); e.target.parentElement.querySelector('output').textContent = wText(k, +e.target.value); update(); });
+    on('#resetW', 'click', () => { S.W = cloneW(E.DEFAULTS); buildSliders(); update(); });
+
+    on('#board', 'click', e => {
+      if (S.editing) {
+        const t = e.target.closest('[data-hex],[data-port]'); if (!t) { closePop(); return; }
+        $('#tip').hidden = true; if (t.dataset.hex) editHex(+t.dataset.hex); else editPort(+t.dataset.port); return;
+      }
+      if (done() || botTurn() || view() === 'ids') return;
+      /* lấy đỉnh hoặc đoạn đường gần chỗ chạm nhất, để ngón tay không cần bấm trúng chấm nhỏ */
+      const m = $('#board').getScreenCTM().inverse(), q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m), x = chosen();
+      const near = (arr, max) => arr.map(o => ({ o, d: Math.hypot(o.x - q.x, o.y - q.y) })).filter(o => o.d < max).sort((a, b) => a.d - b.d)[0]?.o;
+      const ed = x && near(x.info.roads.map(r => G.edges[r.e]), 14);
+      if (ed) { S.sel = x.v; S.edge = ed.id; update(); return; }
+      const v = near(list.map(c => G.verts[c.v]), 42); if (!v) return;
+      /* bấm đúp chuột: đặt luôn; trên màn hình chạm thì bỏ qua để khỏi đặt nhầm */
+      if (e.detail >= 2 && e.pointerType !== 'touch' && S.sel === v.id) { place(x.v, chosenEdge(x)); $('#tip').hidden = true; update(); return; }
+      if (S.sel !== v.id) { S.sel = v.id; S.edge = null; update(); }
+    });
+    on('#board', 'pointermove', tip); on('#board', 'pointerleave', () => { $('#tip').hidden = true; });
+    on('#list', 'click', e => { if (e.target.closest('[data-reveal]')) { toggleHide(); $('#hide').focus(); return; } const b = e.target.closest('[data-pick]'); if (!b) return; S.sel = +b.dataset.pick; S.edge = null; update(); $(`[data-pick="${S.sel}"]`)?.focus(); });
+    const hot = (e, v) => { const b = e.target.closest('[data-pick]'); if (b) $(`#board [data-v="${b.dataset.pick}"]`)?.classList.toggle('hot', v); };
+    on('#list', 'pointerover', e => hot(e, true)); on('#list', 'pointerout', e => hot(e, false));
+    on('#detail', 'click', e => {
+      const r = e.target.closest('[data-road]'), x = chosen();
+      if (r) { S.sel = x.v; S.edge = +r.dataset.road; update(); $(`[data-road="${S.edge}"]`)?.focus(); }
+      else if (e.target.closest('#put')) { place(x.v, chosenEdge(x)); update(); }
+    });
+    on('#pop', 'click', e => {
+      const b = e.target.closest('[data-set]'); if (!b) return;
+      const { set, id, val } = b.dataset;
+      if (set === 'port') { S.board.ports[id].type = val; closePop(); }
+      else {
+        const t = S.board.tiles[id];
+        if (set === 'num') { t.num = +val; }
+        else { t.res = val; if (val === 'desert') t.num = 0; else if (!t.num) t.num = missingNumber(); }
+      }
+      S.gen.seed = ''; update(); if (set === 'num') closePop(); else if (set === 'res') editHex(+id);
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+
+    on('#cfg', 'click', () => openDialog()); on('#close', 'click', () => $('#dlg').close());
+    on('#apply', 'click', () => { try { load($('#json').value); S.gen.seed = ''; S.editing = false; closePop(); update(); $('#dlg').close(); } catch (e) { msg(e.message, 'err'); } });
+    on('#open', 'click', () => $('#file').click());
+    on('#file', 'change', async e => { const f = e.target.files[0]; if (!f) return; $('#json').value = await f.text(); e.target.value = ''; msg(`Đã đọc ${f.name}. Bấm Áp dụng để dùng.`, 'fine'); });
+    on('#save', 'click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pretty(config())], { type: 'application/json' })); a.download = `catan-${S.gen.seed || 'map'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
+    on('#copy', 'click', () => copy($('#json').value, 'Đã chép JSON.'));
+    on('#link', 'click', () => copy(location.href.split('#')[0] + '#map=' + enc(config()), 'Đã chép link kèm map và quân đang đặt.'));
+    window.addEventListener('hashchange', () => { if (fromHash()) { S.editing = false; update(); } });
+  }
+
+  /* ---------- Khởi động ---------- */
+  let bootPlay = false;
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s) {
+      Object.assign(S.gen, s.gen); S.W = cloneW(s.W);
+      Object.assign(S, { show: s.show || 'top', hide: !!s.hide, risk: s.risk !== false, noise: s.noise || 0 }); load(s.config);
+      usedHash = s.hash || '';
+      try {
+        const p = s.play, lv = l => LEVELS.some(x => x[0] === l);
+        if (p) {
+          if ([2, 3, 4].includes(p.n)) S.play.n = p.n;
+          if (Array.isArray(p.bots) && p.bots.length === 3 && p.bots.every(lv)) S.play.bots = p.bots;
+          if (p.config) {
+            const r = E.parseConfig(p.config);
+            if (r.placements.length <= 2 * r.players && p.levels.length === r.players && p.levels.every((l, i) => i === r.me || lv(l))) {
+              stash.play = { board: r.board, players: r.players, placements: r.placements, me: r.me };
+              Object.assign(S.play, { has: true, levels: p.levels, phase: p.phase === 'setup' ? 'setup' : 'game' });
+            }
+          }
+          if (s.mode === 'play') bootPlay = true;
+        }
+      } catch { /* bản lưu ván chơi hỏng: bỏ qua */ }
+    }
+  } catch { S.board = null; }
+  if (!S.board) generate(newSeed());
+  bind();
+  if (bootPlay) setMode('play');
+  if (location.hash !== usedHash) fromHash(); // cùng link và đã có bản lưu: giữ những gì đang làm
+  buildSliders(); update();
+  let raf = 0; window.addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { closePop(); $('#tip').hidden = true; renderBoard(); }); });
+})();
+</script>
+</body>
+</html>
