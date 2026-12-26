@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Catan: chọn chỗ đặt nhà</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cdefs%3E%3ClinearGradient id=%22s%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%234fa5c6%22/%3E%3Cstop offset=%221%22 stop-color=%22%23256a88%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 fill=%22url(%23s)%22/%3E%3Cpolygon points=%22256.0,19.0 378.1,89.5 378.1,230.5 256.0,301.0 133.9,230.5 133.9,89.5%22 fill=%22%23f6e6bd%22/%3E%3Cpolygon points=%22366.9,211.0 489.0,281.5 489.0,422.5 366.9,493.0 244.7,422.5 244.7,281.5%22 fill=%22%23f6e6bd%22/%3E%3Cpolygon points=%22145.1,211.0 267.3,281.5 267.3,422.5 145.1,493.0 23.0,422.5 23.0,281.5%22 fill=%22%23f6e6bd%22/%3E%3Cpolygon points=%22256.0,38.0 361.7,99.0 361.7,221.0 256.0,282.0 150.3,221.0 150.3,99.0%22 fill=%22%23f0c64f%22/%3E%3Cg transform=%22translate(198.0 76.4) scale(4.833)%22 fill=%22%238a5f06%22%3E%3Cg%3E%3Cpath d=%22M11.2 7h1.6v15h-1.6z%22/%3E%3Cellipse cx=%2212%22 cy=%224.5%22 rx=%221.9%22 ry=%223.2%22/%3E%3Cellipse cx=%228.4%22 cy=%228.6%22 rx=%221.8%22 ry=%223.2%22 transform=%22rotate(-38 8.4 8.6)%22/%3E%3Cellipse cx=%2215.6%22 cy=%228.6%22 rx=%221.8%22 ry=%223.2%22 transform=%22rotate(38 15.6 8.6)%22/%3E%3Cellipse cx=%228.4%22 cy=%2213.6%22 rx=%221.8%22 ry=%223.2%22 transform=%22rotate(-38 8.4 13.6)%22/%3E%3Cellipse cx=%2215.6%22 cy=%2213.6%22 rx=%221.8%22 ry=%223.2%22 transform=%22rotate(38 15.6 13.6)%22/%3E%3C/g%3E%3C/g%3E%3Cpolygon points=%22366.9,230.0 472.5,291.0 472.5,413.0 366.9,474.0 261.2,413.0 261.2,291.0%22 fill=%22%233f8450%22/%3E%3Cg transform=%22translate(331.0 306.8) scale(4.833)%22 fill=%22%23e2f4df%22%3E%3Cpath d=%22M12 2 5.5 11H9l-5 7h6.5v4h3v-4H20l-5-7h3.5z%22/%3E%3C/g%3E%3Cpolygon points=%22145.1,230.0 250.8,291.0 250.8,413.0 145.1,474.0 39.5,413.0 39.5,291.0%22 fill=%22%23c4623d%22/%3E%3Cg transform=%22translate(65.0 306.8) scale(4.833)%22 fill=%22%23fde7db%22%3E%3Cpath d=%22M2.5 13h9v6.5h-9zM12.8 13h9v6.5h-9zM7.5 5h9v6.5h-9z%22/%3E%3C/g%3E%3Cpath d=%22M202 345V283L256 233L310 283V345Z%22 fill=%22%2314262d%22 fill-opacity=%22.35%22 stroke=%22%2314262d%22 stroke-opacity=%22.35%22 stroke-width=%2230%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M202 338V276L256 226L310 276V338Z%22 fill=%22%23c8322b%22 stroke=%22%23fff%22 stroke-width=%2226%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M202 338V276L256 226L310 276V338Z%22 fill=%22%23c8322b%22/%3E%3Cpath d=%22M241 338V302h30V338Z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Catan">
+<meta name="theme-color" content="#e9f0f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d181c" media="(prefers-color-scheme: dark)">
 <style>
 :root {
   color-scheme: light dark;
@@ -24,14 +30,15 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+h1 { display: flex; align-items: center; font-size: 18px; margin: 0; letter-spacing: -.01em; }
+.logo { width: 30px; height: 30px; border-radius: 7px; margin-right: 9px; flex: none; }
 h2 { font-size: 14px; margin: 0 0 10px; }
 p { margin: 0; }
 button, select, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-.top { position: relative; display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; padding: 14px 20px 4px; }
+.top { position: relative; display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding: 14px 20px 4px; }
 .top p { color: var(--ink-2); }
 .top .btn { margin-left: auto; }
 .layout { display: grid; grid-template-columns: 272px minmax(0, 1fr) 372px; gap: 14px; padding: 10px 20px 28px; align-items: start; }
@@ -260,7 +267,7 @@ code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--
 
 <div id="page">
 <header class="top">
-  <h1>Catan: chọn chỗ đặt nhà</h1>
+  <h1><img class="logo" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cdefs%3E%3ClinearGradient id=%22s%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%234fa5c6%22/%3E%3Cstop offset=%221%22 stop-color=%22%23256a88%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 fill=%22url(%23s)%22/%3E%3Cpolygon points=%22256.0,19.0 378.1,89.5 378.1,230.5 256.0,301.0 133.9,230.5 133.9,89.5%22 fill=%22%23f6e6bd%22/%3E%3Cpolygon points=%22366.9,211.0 489.0,281.5 489.0,422.5 366.9,493.0 244.7,422.5 244.7,281.5%22 fill=%22%23f6e6bd%22/%3E%3Cpolygon points=%22145.1,211.0 267.3,281.5 267.3,422.5 145.1,493.0 23.0,422.5 23.0,281.5%22 fill=%22%23f6e6bd%22/%3E%3Cpolygon points=%22256.0,38.0 361.7,99.0 361.7,221.0 256.0,282.0 150.3,221.0 150.3,99.0%22 fill=%22%23f0c64f%22/%3E%3Cg transform=%22translate(198.0 76.4) scale(4.833)%22 fill=%22%238a5f06%22%3E%3Cg%3E%3Cpath d=%22M11.2 7h1.6v15h-1.6z%22/%3E%3Cellipse cx=%2212%22 cy=%224.5%22 rx=%221.9%22 ry=%223.2%22/%3E%3Cellipse cx=%228.4%22 cy=%228.6%22 rx=%221.8%22 ry=%223.2%22 transform=%22rotate(-38 8.4 8.6)%22/%3E%3Cellipse cx=%2215.6%22 cy=%228.6%22 rx=%221.8%22 ry=%223.2%22 transform=%22rotate(38 15.6 8.6)%22/%3E%3Cellipse cx=%228.4%22 cy=%2213.6%22 rx=%221.8%22 ry=%223.2%22 transform=%22rotate(-38 8.4 13.6)%22/%3E%3Cellipse cx=%2215.6%22 cy=%2213.6%22 rx=%221.8%22 ry=%223.2%22 transform=%22rotate(38 15.6 13.6)%22/%3E%3C/g%3E%3C/g%3E%3Cpolygon points=%22366.9,230.0 472.5,291.0 472.5,413.0 366.9,474.0 261.2,413.0 261.2,291.0%22 fill=%22%233f8450%22/%3E%3Cg transform=%22translate(331.0 306.8) scale(4.833)%22 fill=%22%23e2f4df%22%3E%3Cpath d=%22M12 2 5.5 11H9l-5 7h6.5v4h3v-4H20l-5-7h3.5z%22/%3E%3C/g%3E%3Cpolygon points=%22145.1,230.0 250.8,291.0 250.8,413.0 145.1,474.0 39.5,413.0 39.5,291.0%22 fill=%22%23c4623d%22/%3E%3Cg transform=%22translate(65.0 306.8) scale(4.833)%22 fill=%22%23fde7db%22%3E%3Cpath d=%22M2.5 13h9v6.5h-9zM12.8 13h9v6.5h-9zM7.5 5h9v6.5h-9z%22/%3E%3C/g%3E%3Cpath d=%22M202 345V283L256 233L310 283V345Z%22 fill=%22%2314262d%22 fill-opacity=%22.35%22 stroke=%22%2314262d%22 stroke-opacity=%22.35%22 stroke-width=%2230%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M202 338V276L256 226L310 276V338Z%22 fill=%22%23c8322b%22 stroke=%22%23fff%22 stroke-width=%2226%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M202 338V276L256 226L310 276V338Z%22 fill=%22%23c8322b%22/%3E%3Cpath d=%22M241 338V302h30V338Z%22 fill=%22%23fff%22/%3E%3C/svg%3E" alt="" width="30" height="30">Catan: chọn chỗ đặt nhà</h1>
   <p>1 điểm tương đương 1 lá bài kỳ vọng trong 36 lượt đổ xúc xắc.</p>
   <div class="seg" id="mode" role="group" aria-label="Chế độ"><button data-m="analyze">Phân tích</button><button data-m="play">Chơi</button></div>
   <button class="btn" id="guide" aria-haspopup="dialog">Hướng dẫn</button>
