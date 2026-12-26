@@ -370,8 +370,8 @@ code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--
     <dl>
       <dt>Nhà 1, Nhà 2</dt><dd>Điểm của hai lượt đặt, tính tại lúc đặt.</dd>
       <dt>Phát triển (tối đa 10)</dt><dd>Mỗi loại tài nguyên đủ 3 chấm được 2 điểm, ít hơn thì tính theo tỉ lệ. Phần dư trên 3 chấm bù cho loại thiếu qua cảng gần nhất, theo giá 2:1 hoặc 3:1. Cảng đang giữ bù đủ; cần thêm 1 đường còn 60%, 2 đường còn 40%; xa hơn thì không tính. Một đối thủ cũng ở gần làm phần bù còn 2/3, hai đối thủ còn 1/2.</dd>
-      <dt>Tranh chấp (tối đa 9)</dt><dd>Lấy số chấm của loại ít hơn giữa Gỗ và Gạch, tính tới 4 chấm, rồi nhân 2. Có Lúa thêm 0,5, có Cừu thêm 0,5. Thiếu Gỗ hoặc Gạch thì bằng 0.</dd>
-      <dt>Bonus tài nguyên</dt><dd>Xét các chỗ chỉ cần thêm 1 đường và 1 nhà. Chưa xây nên chỉ tính nửa giá trị. Người khác cũng với tới thì chia theo tỉ lệ điểm tranh chấp, kể cả khi họ có chỗ tốt hơn. Mỗi người chỉ lấy một chỗ cho điểm cao nhất. Điểm tranh chấp bằng 0 thì không có bonus.</dd>
+      <dt>Tranh chấp (tối đa 9)</dt><dd>Lấy số chấm của loại ít hơn giữa Gỗ và Gạch, tính tới 4 chấm, rồi nhân 2. Có Lúa thêm 0,5, có Cừu thêm 0,5. Thiếu Gỗ hoặc Gạch thì chỉ có mức mặc định 0,5, không được cộng Lúa, Cừu.</dd>
+      <dt>Bonus tài nguyên</dt><dd>Xét các chỗ chỉ cần thêm 1 đường và 1 nhà. Chưa xây nên chỉ tính nửa giá trị. Người khác cũng với tới thì chia theo tỉ lệ điểm tranh chấp, kể cả khi họ có chỗ tốt hơn. Mỗi người chỉ lấy một chỗ cho điểm cao nhất. Chỗ không ai khác với tới thì giữ trọn, dù điểm tranh chấp thấp.</dd>
     </dl>
 
     <h3>Bản đồ</h3>
@@ -1082,8 +1082,9 @@ const Engine = (() => {
     return { score: (have + gain) * 10 / (5 * DEV_MIN), port, gain, P };
   }
   /* Tranh chấp, tối đa 9: 2 × min(Gỗ, Gạch), mỗi loại tính tới 4 chấm; có Lúa +0,5, có Cừu +0,5.
-   * Thiếu Gỗ hoặc Gạch thì bằng 0, không được cộng gì thêm. */
-  const contestFinal = P => { const k = Math.min(P.wood, P.brick, 4); return k ? 2 * k + (P.wheat ? 0.5 : 0) + (P.sheep ? 0.5 : 0) : 0; };
+   * Thiếu Gỗ hoặc Gạch thì chỉ có mức mặc định 0,5, không được cộng Lúa, Cừu. */
+  const CONTEST_MIN = 0.5;
+  const contestFinal = P => { const k = Math.min(P.wood, P.brick, 4); return k ? 2 * k + (P.wheat ? 0.5 : 0) + (P.sheep ? 0.5 : 0) : CONTEST_MIN; };
   /* Tỉ lệ mỗi người giữ được ở một chỗ cùng tranh, theo điểm tranh chấp */
   const splitShare = (mine, all) => { const t = all.reduce((a, b) => a + b, 0); return t ? mine / t : 1 / all.length; };
   /* houses[p] = điểm các lượt đặt nhà của người p (tính tại lúc đặt) */
@@ -1097,7 +1098,7 @@ const Engine = (() => {
         const near = ids.filter(q => spots[q].includes(v)), full = Math.max(0, quick(ctx, p, v)), share = splitShare(con[p], near.map(q => con[q]));
         return { v, full, share, rivals: near.filter(q => q !== p), score: full / 2 * share };
       }).sort((a, b) => b.score - a.score);
-      const dev = devFinal(ctx, p, costs), bonus = con[p] ? opts[0] || null : null; // tranh chấp 0: không có bonus tài nguyên
+      const dev = devFinal(ctx, p, costs), bonus = opts[0] || null;
       return { p, houses: houses[p], dev, contest: con[p], bonus, opts, total: houses[p].reduce((a, b) => a + b, 0) + dev.score + con[p] + (bonus ? bonus.score : 0) };
     }).sort((a, b) => b.total - a.total);
   }
@@ -1358,8 +1359,8 @@ if (typeof module !== 'undefined') module.exports = Engine;
     const why = [
       ...mine.map((h, k) => [`Nhà ${k + 1}`, `Đỉnh ${h.v + 1}, hạng ${h.rank}/${h.n} lúc đặt${h.rank > 1 ? `, kém chỗ tốt nhất ${f1(h.best - h.total)}` : ''}.`]),
       ['Phát triển', `${full.length ? `Đủ 3 chấm: ${names(full)}. ` : ''}${low.length ? `Còn ít: ${low.map(r => `${RES_VI[r]} ${P[r]}`).join(', ')}. ` : ''}${none.length ? `Thiếu: ${names(none)}. ` : ''}${full.length < 5 ? portTxt : ''}`],
-      ['Tranh chấp', f.contest ? `Gỗ ${P.wood}, Gạch ${P.brick}: 2 × ${Math.min(4, P.wood, P.brick)}${P.wheat ? ', có Lúa +0,5' : ''}${P.sheep ? ', có Cừu +0,5' : ''}.` : `Thiếu ${names(['wood', 'brick'].filter(r => !P[r]))} nên bằng 0.`],
-      ['Bonus', b ? `Đỉnh ${b.v + 1} trị giá ${f1(b.full)}, chưa xây nên tính nửa còn ${f1(b.full / 2)}${b.rivals.length ? `; tranh với ${b.rivals.map(q => `P${q + 1}`).join(', ')} nên giữ ${pct(b.share)}` : ''}.` : f.contest ? 'Không còn chỗ nào chỉ cần 1 đường và 1 nhà.' : 'Điểm tranh chấp bằng 0 nên không có bonus.'],
+      ['Tranh chấp', P.wood && P.brick ? `Gỗ ${P.wood}, Gạch ${P.brick}: 2 × ${Math.min(4, P.wood, P.brick)}${P.wheat ? ', có Lúa +0,5' : ''}${P.sheep ? ', có Cừu +0,5' : ''}.` : `Thiếu ${names(['wood', 'brick'].filter(r => !P[r]))} nên chỉ có mức mặc định 0,5.`],
+      ['Bonus', b ? `Đỉnh ${b.v + 1} trị giá ${f1(b.full)}, chưa xây nên tính nửa còn ${f1(b.full / 2)}${b.rivals.length ? `; tranh với ${b.rivals.map(q => `P${q + 1}`).join(', ')} nên giữ ${pct(b.share)}` : ''}.` : 'Không còn chỗ nào chỉ cần 1 đường và 1 nhà.'],
     ];
     return `<li class="res${f.p === S.me ? ' me' : ''}"><div class="rhead"><span class="rk">${i + 1}</span>${pawn(f.p, 1)}<b>${playing() ? who(f.p) : pname(f.p) + (f.p === S.me ? ' (tôi)' : '')}</b><span class="sc">${f1(f.total)}</span></div>
       <dl class="cells">${cells.map(([l, v]) => `<div><dt>${l}</dt><dd>${f1(v)}</dd></div>`).join('')}</dl>
